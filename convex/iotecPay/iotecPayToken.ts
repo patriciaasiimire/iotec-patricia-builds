@@ -24,7 +24,7 @@ export async function getIotecPayToken(): Promise<string> {
         `${issuer.replace(/\/$/, "")}/protocol/openid-connect/token`,
         {
             method: "POST",
-            headers: {"Content-Type": "applications/x-www-form-urlencoded"},
+            headers: {"Content-Type": "application/x-www-form-urlencoded"},
             body: form,
         },
     );
