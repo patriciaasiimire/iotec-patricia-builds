@@ -13,6 +13,7 @@ import type * as blogs from "../blogs.js";
 import type * as iotecPay_iotecPayApi from "../iotecPay/iotecPayApi.js";
 import type * as iotecPay_iotecPayToken from "../iotecPay/iotecPayToken.js";
 import type * as iotecPayActions from "../iotecPayActions.js";
+import type * as purchases from "../purchases.js";
 import type * as sendEmails from "../sendEmails.js";
 import type * as users from "../users.js";
 
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   "iotecPay/iotecPayApi": typeof iotecPay_iotecPayApi;
   "iotecPay/iotecPayToken": typeof iotecPay_iotecPayToken;
   iotecPayActions: typeof iotecPayActions;
+  purchases: typeof purchases;
   sendEmails: typeof sendEmails;
   users: typeof users;
 }>;

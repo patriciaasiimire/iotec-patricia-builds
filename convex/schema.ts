@@ -24,9 +24,11 @@ export default defineSchema({
     }),
 
     blogPurchases: defineTable({
-        userId: v.id("users"),
+        userId: v.optional(v.id("users")), // This lets us keep the possibility of linking an account in the future, but doesn’t require readers to sign in now.
         blogId: v.id("blogs"),
         externalId: v.string(),
+        buyerEmail: v.string(), // buyerEmail identifies where the access link should go.
+        emailVerifiedAt: v.optional(v.number()), // record when the buyer proves they can access that inbox by following the link. It starts unset.
         providerTransactionId: v.optional(v.string()),
         amount: v.number(),
         currency: v.union(
@@ -42,7 +44,12 @@ export default defineSchema({
     })
         .index("by_user_blog_status", ["userId", "blogId", "status"])
         .index("by_provider_transaction_id", ["providerTransactionId"])
-        .index("by_external_id", ["externalId"]),
+        .index("by_external_id", ["externalId"])
+        .index("by_buyerEmail_and_blogId_and_status", [
+            "buyerEmail",
+            "blogId",
+            "status",
+        ])
 // userId and blogId record who is trying to buy which article.
 // externalId is a reference we generate for this purchase attempt.
 // providerTransactionId is Iotec Pay’s transaction ID. It’s optional because we won’t have it until Iotec accepts the collection request.
