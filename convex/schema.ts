@@ -41,6 +41,8 @@ export default defineSchema({
             v.literal("succeeded"),
             v.literal("failed"),
         ),
+        accessTokenHash: v.optional(v.string()),
+        accessTokenExpiresAt: v.optional(v.number()),
     })
         .index("by_user_blog_status", ["userId", "blogId", "status"])
         .index("by_provider_transaction_id", ["providerTransactionId"])

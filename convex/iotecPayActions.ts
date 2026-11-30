@@ -107,6 +107,8 @@ export const startPurchaseCollectionTest = internalAction({
     },
 });
 
+
+// This tells TypeScript the exact shape returned by getPurchaseForCollection and the three possible statuses the handler can return.
 type PurchaseStatus = "pending" | "succeeded" | "failed";
 type PurchaseForStatusCheck = {
     externalId: string;
