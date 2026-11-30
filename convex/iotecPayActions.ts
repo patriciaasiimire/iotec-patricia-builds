@@ -24,7 +24,7 @@ export const testIotecCollection = internalAction({
     // A response like Pending means Iotec accepted the test request;
     // it does not mean the article is unlocked or that a live payment happened
     args:{
-        payer:v.string()
+        payer: v.string()
     },
     returns: v.object({id:v.string(), status:v.string()}),
     handler: async (_ctx, args) => {
