@@ -4,6 +4,7 @@ import { internalAction } from "./_generated/server";
 import {v} from "convex/values";
 import { getIotecPayToken } from "./iotecPay/iotecPayToken";
 import { startIotecCollection } from "./iotecPay/iotecPayApi";
+import { getIotecCollectionStatus } from "./iotecPay/iotecPayApi";
 
 export const testIotecAuthentication = internalAction({
     // internalAction means this is for backend testing,
@@ -36,5 +37,21 @@ export const testIotecCollection = internalAction({
             payer: args.payer,
             amount: 500,
         });
+    },
+});
+
+// a dashboard-only action that calls status helper that we wrote in iotecPayApi.ts.
+// This checks an existing test collection; it does not start another one.
+export const checkIotecCollectionStatus = internalAction({
+    // providerTransactionId should be the id returned by testIotecCollection
+    // not the externalId that starts with itx-test-.
+    args: {
+        providerTransactionId: v.string(),
+    },
+    returns: v.object({
+        status: v.string(),
+    }),
+    handler: async (_ctx, args) => {
+        return await getIotecCollectionStatus(args.providerTransactionId);
     },
 });
