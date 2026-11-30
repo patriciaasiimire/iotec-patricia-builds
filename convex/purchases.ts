@@ -2,7 +2,7 @@
 // the browser won’t get to choose who is buying or how much the blog costs.
 
 import { ConvexError, v } from "convex/values";
-import { env, mutation } from "./_generated/server";
+import { env, internalMutation, internalQuery, mutation } from "./_generated/server";
 
 export const createPendingBlogPurchase = mutation({
     args: {
@@ -66,4 +66,102 @@ export const createPendingBlogPurchase = mutation({
     // Convex looks up the blog and chooses the amount itself,
     // so a reader can’t change the price in the browser. userId is omitted,
     // so the reader doesn’t need your admin sign-in.
+});
+
+export const getPurchaseForCollection = internalQuery({
+    args: {
+        purchaseId: v.id("blogPurchases"),
+    },
+    returns: v.union(
+        v.null(),
+        v.object({
+            externalId: v.string(),
+            amount: v.number(),
+            status: v.union(
+                v.literal("pending"),
+                v.literal("succeeded"),
+                v.literal("failed"),
+            ),
+            providerTransactionId: v.union(v.string(), v.null()),
+        }),
+    ),
+    handler: async (ctx, args) => {
+        const purchase = await ctx.db.get(args.purchaseId);
+        if (!purchase) return null;
+
+        return {
+            externalId: purchase.externalId,
+            amount: purchase.amount,
+            status: purchase.status,
+            providerTransactionId: purchase.providerTransactionId ?? null,
+
+// The three IDs have different jobs:
+
+// purchaseId identifies the row in your Convex table.
+// externalId is the reference your app generated for Iotec.
+// providerTransactionId is Iotec’s transaction ID, which is currently empty on this row.
+        };
+    },
+});
+
+export const attachProviderTransactionId = internalMutation({
+    // internalMutation means the website can’t call this directly.
+    // Later, our backend payment action will call it with Iotec’s returned id.
+    // The ID is saved, but the purchase remains pending until we verify the provider’s final status.
+    args: {
+        purchaseId: v.id("blogPurchases"),
+        providerTransactionId: v.string(),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const purchase = await ctx.db.get(args.purchaseId);
+
+        if (!purchase) {
+            throw new ConvexError("Purchase not found.");
+        }
+        if (purchase.status !== "pending") {
+            throw new ConvexError("Only pending purchases can be updated.")
+        }
+        if (purchase.providerTransactionId) {
+            throw new ConvexError("This purchase already has an Iotec transaction ID.");
+        }
+
+        await ctx.db.patch(args.purchaseId, {
+            providerTransactionId: args.providerTransactionId,
+        });
+
+        return null;
+    },
+});
+
+export const recordIotecFinalStatus = internalMutation({
+    // The checks make sure we update the right purchase,
+    // don’t overwrite a different final result,
+    // and can safely process the same result more than once.
+    args:{
+        purchaseId: v.id("blogPurchases"),
+        providerTransactionId: v.string(),
+        status: v.union(v.literal("succeeded"), v.literal("failed")),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const purchase = await ctx.db.get(args.purchaseId);
+
+        if (!purchase) {
+            throw new ConvexError("Purchase not found.");
+        }
+        if (purchase.providerTransactionId !== args.providerTransactionId) {
+            throw new ConvexError("This Iotec transaction is not linked to the purchase.");
+        }
+
+        if (purchase.status === args.status) {
+            return null;
+        }
+        if (purchase.status !== "pending") {
+            throw new ConvexError("This purchase already has a different final status.");
+        }
+
+        await ctx.db.patch(args.purchaseId, {status: args.status});
+        return null;
+    },
 });

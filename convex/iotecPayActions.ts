@@ -1,10 +1,11 @@
 // test the token only
 
 import { internalAction } from "./_generated/server";
-import {v} from "convex/values";
+import {ConvexError, v} from "convex/values";
 import { getIotecPayToken } from "./iotecPay/iotecPayToken";
 import { startIotecCollection } from "./iotecPay/iotecPayApi";
 import { getIotecCollectionStatus } from "./iotecPay/iotecPayApi";
+import { internal } from "./_generated/api";
 
 export const testIotecAuthentication = internalAction({
     // internalAction means this is for backend testing,
@@ -53,5 +54,55 @@ export const checkIotecCollectionStatus = internalAction({
     }),
     handler: async (_ctx, args) => {
         return await getIotecCollectionStatus(args.providerTransactionId);
+    },
+});
+
+export const startPurchaseCollectionTest = internalAction({
+    // The action reads the amount and externalId from your Convex row;
+    // it does not let the caller set the price.
+    // It saves Iotec’s returned id onto that row,
+    // but does not mark the purchase succeeded.
+    args:{
+        purchaseId: v.id("blogPurchases"),
+        payer: v.string(),
+    },
+    returns: v.object({
+        providerTransactionId: v.string(),
+        status: v.string(),
+    }),
+    handler: async (ctx, args) => {
+        const purchase = await ctx.runQuery(
+            internal.purchases.getPurchaseForCollection,
+            { purchaseId: args.purchaseId},
+        );
+
+        if (!purchase) {
+            throw new ConvexError("Purchase not found.");
+        }
+        if (
+            purchase.status !== "pending" ||
+            purchase.providerTransactionId !== null
+        ) {
+            throw new ConvexError("This purchase is not ready for a new collection.");
+        }
+
+        const collection = await startIotecCollection({
+            externalId: purchase.externalId,
+            payer: args.payer,
+            amount: purchase.amount,
+        });
+
+        await ctx.runMutation(
+            internal.purchases.attachProviderTransactionId,
+            {
+                purchaseId: args.purchaseId,
+                providerTransactionId: collection.id,
+            },
+        );
+
+        return {
+            providerTransactionId: collection.id,
+            status: collection.status,
+        };
     },
 });
