@@ -106,3 +106,66 @@ export const startPurchaseCollectionTest = internalAction({
         };
     },
 });
+
+type PurchaseStatus = "pending" | "succeeded" | "failed";
+type PurchaseForStatusCheck = {
+    externalId: string;
+    amount: number;
+    status: PurchaseStatus;
+    providerTransactionId: string | null;
+};
+// action that checks the Iotec transaction ID already saved on a purchase and records a final result.
+export const syncPurchaseStatus = internalAction({
+    args: {
+        purchaseId: v.id("blogPurchases"),
+    },
+    returns: v.union(
+        v.literal("pending"),
+        v.literal("succeeded"),
+        v.literal("failed"),
+    ),
+    handler: async (ctx, args): Promise<PurchaseStatus> => {
+        const purchase: PurchaseForStatusCheck | null = await ctx.runQuery(
+            internal.purchases.getPurchaseForCollection,
+            {purchaseId: args.purchaseId},
+        );
+
+        if (!purchase) {
+            throw new ConvexError("Purchase not found.");
+        }
+        if (!purchase.providerTransactionId) {
+            throw new ConvexError("This purchase has no Iotec transaction ID.");
+        }
+        if (purchase.status !== "pending") {
+            return purchase.status;
+        }
+
+        const result = await getIotecCollectionStatus(
+            purchase.providerTransactionId,
+        );
+
+        if (result.status === "Pending") {
+            return "pending";
+        }
+
+        if (result.status !== "Success" && result.status !== "Failed") {
+            throw new ConvexError("Iotec returned an unrecognized payment status.");
+        }
+
+        const status = result.status === "Success" ? "succeeded" : "failed";
+
+        await ctx.runMutation(
+            internal.purchases.recordIotecFinalStatus,
+            {
+                purchaseId: args.purchaseId,
+                providerTransactionId: purchase.providerTransactionId,
+                status,
+            },
+        );
+
+        return status;
+    },
+    // The action uses the saved provider ID,
+    // then translates Iotec’s Success/Failed into your app’s lowercase status and saves it.
+    // It still does not unlock the article or send an email
+});
