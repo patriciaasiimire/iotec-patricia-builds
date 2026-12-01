@@ -29,12 +29,17 @@ export function BlogDetailsPage() {
 
   // accessMode remembers which tab the reader selected.
   const [accessMode, setAccessMode] = useState<"new" | "restore">("new");
+  // track when a check is in progress
+  const [isCheckingPurchase, setIsCheckingPurchase] = useState(false);
 
 
   // Read ID from the url
   const { search } = useLocation();
   const blogId = new URLSearchParams(search).get('id');
   const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
+  // status-check function
+  const checkPurchaseStatus = useAction(api.iotecPayActions.syncPurchaseStatus);
+
   // useAction gives the component a function that calls your public Convex action.
   // We use api... because the browser must not call internal functions.
 
@@ -82,6 +87,32 @@ export function BlogDetailsPage() {
       );
     } finally {
       setIsStartingPurchase(false);
+    }
+  };
+
+  const handleCheckPurchaseStatus = async (): Promise<void> => {
+    // This sends the saved purchase ID to Convex. Convex checks Iotec and returns the status; the page displays the result. Notice that even a successful payment does not unlock the article yet.
+    if (!purchaseId) return;
+
+    setIsCheckingPurchase(true);
+    setPurchaseMessage("Checking payment status...");
+
+    try {
+      const status = await checkPurchaseStatus({purchaseId});
+
+      if (status === "succeeded") {
+        setPurchaseMessage("Payment confirmed. The paid article is not unlocked yet.");
+      } else if (status === "failed") {
+        setPurchaseMessage("The payment did not succeed.");
+      } else {
+        setPurchaseMessage("Payment is still pending. Check again in a little while.");
+      }
+    } catch (error) {
+      setPurchaseMessage(
+        error instanceof Error ? error.message : "Could not check the payment status.",
+      );
+    } finally {
+      setIsCheckingPurchase(false);
     }
   };
 
