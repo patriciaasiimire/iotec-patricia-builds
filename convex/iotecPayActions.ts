@@ -255,6 +255,19 @@ export const startBlogPurchase = action({
         },
       );
 
+      const accessToken = createAccessToken();
+      const accessTokenHash = await hashAccessToken(accessToken);
+      const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000; // 30days
+
+      await ctx.runMutation(
+        internal.purchases.savePurchaseAccessTokenHash,
+        {
+            purchaseId: purchase.purchaseId,
+            accessTokenHash,
+            expiresAt,
+        }
+      );
+
       const collection = await startIotecCollection({
         externalId: purchase.externalId,
         payer: args.payer,
@@ -267,19 +280,6 @@ export const startBlogPurchase = action({
             purchaseId: purchase.purchaseId,
             providerTransactionId: collection.id,
         },
-      );
-
-      const accessToken = createAccessToken();
-      const accessTokenHash = await hashAccessToken(accessToken);
-      const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000; // 30days
-
-      await ctx.runMutation(
-        internal.purchases.savePurchaseAccessTokenHash,
-        {
-            purchaseId: purchase.purchaseId,
-            accessTokenHash,
-            expiresAt,
-        }
       );
 
       return {
