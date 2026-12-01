@@ -14,9 +14,9 @@ export function BlogDetailsPage() {
   const navigate = useNavigate();
 
   // These remember which demo network the reader selected, the phone number they typed, and the demo message to display.
-  const [selectedProvider, setSelectedProvider] = useState<"MTN" | "Airtel">("MTN");
+  // const [selectedProvider, setSelectedProvider] = useState<"MTN" | "Airtel">("MTN");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [demoMessage, setDemoMessage] = useState("");
+  // const [demoMessage, setDemoMessage] = useState("");
 
   // These are temporary values in the page:
   // the email the reader types, whether the request is in progress,

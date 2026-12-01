@@ -18,6 +18,9 @@ const app = defineApp({
         IOTEC_PAY_CURRENCY: v.optional(
             v.union(v.literal("ITX"), v.literal("UGX")),
         ),
+
+        // tell Convex where the app is
+        BLOG_APP_URL: v.optional(v.string()),
     },
 });
 
