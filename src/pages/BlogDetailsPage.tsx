@@ -43,27 +43,8 @@ export function BlogDetailsPage() {
   const { search } = useLocation();
   const blogId = new URLSearchParams(search).get('id');
 
-  // an effect to restore the purchase ID when the page reloads
-  useEffect(() => {
-    if (!blogId) return;
 
-    try {
-      const savedPurchaseId = localStorage.getItem(`blog-purchase:${blogId}`);
-      const savedAccessToken = localStorage.getItem(`blog-access:${blogId}`);
-
-      if (savedPurchaseId && savedAccessToken) {
-        setPurchaseId(savedPurchaseId as Id<"blogPurchases">);
-        setAccessToken(savedAccessToken);
-      } else if (savedPurchaseId || savedAccessToken) {
-        setPurchaseMessage("Saved access information is incomplete in this browser.")
-      }
-    } catch {
-      setPurchaseMessage("This browser could not read saved access information.");
-    }
-  }, [blogId]);
-
-  const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
-  // status-check function
+    // status-check function
   const checkPurchaseStatus = useAction(api.iotecPayActions.syncPurchaseStatus);
 
   const getPurchasedBlogContent = useAction(
@@ -72,6 +53,95 @@ export function BlogDetailsPage() {
 
   // useAction gives the component a function that calls your public Convex action.
   // We use api... because the browser must not call internal functions.
+  // an effect to automatically restore the purchase ID when the page reloads
+  useEffect((): (() => void) | void => {
+    // useEffect runs after the page loads or the blog URL changes. It’s appropriate here because reading browser storage and calling Convex are side effects—not work to do while React is rendering.
+    if (!blogId) return;
+
+    let cancelled = false;
+
+    const restoreSavedAccess = async (): Promise<void> => {
+      // This function reads the two saved values. If either is missing, there’s no complete purchase to restore, so it stops.
+      setPurchaseId(null);
+      setAccessToken(null);
+      setPaidContent(null);
+      setPurchaseMessage("");
+
+      try {
+        // It restores the purchase ID and token into React state. localStorage returns plain strings
+        const savedPurchaseId: string | null = localStorage.getItem(`blog-purchase:${blogId}`);
+        const savedAccessToken: string | null = localStorage.getItem(`blog-access:${blogId}`);
+
+        if (!savedPurchaseId || !savedAccessToken) {
+          if (savedPurchaseId || savedAccessToken) {
+            setPurchaseMessage("Saved access information is incomplete in this browser.");
+          }
+          return;
+        }
+
+        // the Id<...> casts tell TypeScript which ID types we intend to pass. Convex still validates IDs and checks the token on the server.
+        const restoredPurchaseId: Id<"blogPurchases"> = savedPurchaseId as Id<"blogPurchases">;
+        const restoredBlogId: Id<"blogs"> = blogId as Id<"blogs">;
+
+        setPurchaseId(restoredPurchaseId);
+        setAccessToken(savedAccessToken);
+        setIsCheckingPurchase(true);
+
+        // It checks status first. Pending or failed means stop and keep the paywall. Only succeeded proceeds to request the article.
+        const status: "pending" | "succeeded" | "failed" = await checkPurchaseStatus({purchaseId: restoredPurchaseId });
+
+        if (cancelled) return;
+
+        if (status === "pending") {
+          setPurchaseMessage("Payment is still pending. Check again in a little while.");
+          return;
+        }
+
+        if (status === "failed") {
+          setPurchaseMessage("The payment did not succeed.");
+          return;
+        }
+
+        const content: string[] | null = await getPurchasedBlogContent({
+          blogId: restoredBlogId,
+          purchaseId: restoredPurchaseId,
+          accessToken: savedAccessToken,
+        });
+
+        if (cancelled) return;
+
+        if (content === null) {
+          setPurchaseMessage("Payment is confirmed, but theis token is invalid or expired.");
+          return;
+        }
+
+        // It puts returned paragraphs in paidContent. Your existing render condition then displays those paragraphs instead of the paywall.
+        setPaidContent({
+          blogId: restoredBlogId,
+          paragraphs: content,
+        });
+        setPurchaseMessage("Payment confirmed. The full article is unlocked.");
+      } catch (error) {
+        if (!cancelled) {
+          setPurchaseMessage(
+            error instanceof Error ? error.message : "Could not restore access."
+          );
+        }
+      } finally {
+        // The cleanup flag prevents stale updates. If the reader navigates away while Convex is responding, the old effect won’t update the new page’s state.
+        if (!cancelled) setIsCheckingPurchase(false);
+      }
+    };
+
+    void restoreSavedAccess();
+
+    return ()=> {
+      cancelled = true;
+    };
+  }, [blogId, checkPurchaseStatus, getPurchasedBlogContent]);
+
+  const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
+
 
   // Ask convex for that blog
   const blog = useQuery(
@@ -140,7 +210,7 @@ export function BlogDetailsPage() {
 
     try {
       const status: "pending" | "succeeded" | "failed" =
-      await checkPurchaseStatus({purchaseId});
+        await checkPurchaseStatus({ purchaseId });
 
       if (status === "succeeded") {
         if (!blog || !accessToken) {
@@ -218,14 +288,20 @@ export function BlogDetailsPage() {
             </p>
             <p className="mt-6 text-muted-foreground">{blog.description}</p>
             <div className="mt-8 space-y-5">
-              {blog.isFree ? (
-                blog.content?.map((paragraph, index) => (
-                  <p key={index} className="leading-relaxed text-foreground">
-                    {paragraph}
-                  </p>
-                ))
-              ) : (
-                <>
+              {blog.isFree ?
+                (
+                  blog.content?.map((paragraph, index) => (
+                    <p key={index} className="leading-relaxed text-foreground">
+                      {paragraph}
+                    </p>
+                  ))
+                ) : paidContent !== null && paidContent.blogId === blog._id ? (
+                  paidContent.paragraphs.map((paragraph: string, index: number) => (
+                    <p key={index} className="leading-relaxed text-foreground">
+                      {paragraph}
+                    </p>
+                  ))
+                ) : (<>
                   {/* teaser only if it isnt empty */}
                   {blog.previewContent && (
                     <p className="mb-6 leading-relaxed text-foreground">
@@ -320,11 +396,11 @@ The status message displays the action’s initial result. Pending still means �
 
                             {purchaseId && (
                               <Button
-                              type="button"
-                              variant="outline"
-                              disabled={isCheckingPurchase}
-                              onClick={handleCheckPurchaseStatus}
-                              className="w-full sm:col-span-2">
+                                type="button"
+                                variant="outline"
+                                disabled={isCheckingPurchase}
+                                onClick={handleCheckPurchaseStatus}
+                                className="w-full sm:col-span-2">
                                 {isCheckingPurchase ? "Checking..." : "Check payment status"}
                               </Button>
                             )}
@@ -358,7 +434,7 @@ The status message displays the action’s initial result. Pending still means �
                   </div>
                 </>
 
-              )}
+                )}
             </div>
           </article>
         )}
