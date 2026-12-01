@@ -1,35 +1,89 @@
 // BlogDetailsPage.tsx
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { useLocation } from "../navigation/RouterContext";
 import { useState } from "react";
 
-import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { useNavigate } from '../navigation/RouterContext'
-import { PATHS } from '../navigation/paths'
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useNavigate } from '../navigation/RouterContext';
+import { PATHS } from '../navigation/paths';
 
 export function BlogDetailsPage() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   // These remember which demo network the reader selected, the phone number they typed, and the demo message to display.
   const [selectedProvider, setSelectedProvider] = useState<"MTN" | "Airtel">("MTN");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [demoMessage, setDemoMessage] = useState("");
 
+  // These are temporary values in the page:
+  // the email the reader types, whether the request is in progress,
+  // what to tell the reader,
+  // and the Convex purchase ID we’ll need for the next status-check step.
+  const [buyerEmail, setBuyerEmail] = useState("");
+  const [isStartingPurchase, setIsStartingPurchase] = useState(false);
+  const [purchaseMessage, setPurchaseMessage] = useState("");
+  const [purchaseId, setPurchaseId] = useState<Id<"blogPurchases"> | null>(null);
+
+  // accessMode remembers which tab the reader selected.
+  const [accessMode, setAccessMode] = useState<"new" | "restore">("new");
+
+
   // Read ID from the url
-  const { search } = useLocation()
-  const blogId = new URLSearchParams(search).get('id')
+  const { search } = useLocation();
+  const blogId = new URLSearchParams(search).get('id');
+  const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
+  // useAction gives the component a function that calls your public Convex action.
+  // We use api... because the browser must not call internal functions.
 
   // Ask convex for that blog
   const blog = useQuery(
     api.blogs.getPublishedById,
     blogId ? { id: blogId as Id<'blogs'> } : 'skip',
-  )
+  );
   // The 'skip' tells Convex “don’t run this query until we have an ID.”
   // The Id type tells TypeScript what kind of ID the query expects.
   // The query also checks the ID on Convex’s side.
+
+  const handleStartPurchase = async (): Promise<void> => {
+    if (!blog || blog.isFree) return;
+
+    if (!buyerEmail.trim() || !phoneNumber.trim()) {
+      setPurchaseMessage("Enter your email and ITX test number.");
+      return; // Without the return, the code would carry on and call the backend even though the fields are empty.
+    }
+
+    setIsStartingPurchase(true);
+    setPurchaseMessage("Starting ITX staging request...");
+
+    // The try block sends the data to Convex.
+    // Convex creates the purchase and calls Iotec.
+    // The catch block shows an error;
+    // finally always re-enables the button.
+    // The backend still validates the email,
+    // test number, amount, and staging configuration,
+    // so the browser isn’t trusted to enforce payment rules.
+    try {
+      const result = await startBlogPurchase({
+        blogId: blog._id,
+        buyerEmail,
+        payer: phoneNumber.replace(/\D/g, ""),
+      });
+
+      setPurchaseId(result.purchaseId);
+      setPurchaseMessage(
+        `Iotec status: ${result.status}. This is a staging test; the article is not unlocked yet.`,
+      );
+    } catch (error) {
+      setPurchaseMessage(
+        error instanceof Error ? error.message : "Could not start the test request.",
+      );
+    } finally {
+      setIsStartingPurchase(false);
+    }
+  };
 
   return (
     <div className="flex flex-1 flex-col items-start py-12">
@@ -44,7 +98,7 @@ export function BlogDetailsPage() {
         <span>Back to Landing</span>
       </Button>
 
-      <div className="my-auto py-16">
+      <div className="my-auto w-full py-16">
         {!blogId ? (
           <p className="text-sm text-muted-foreground">Please select a blog</p>
         ) : blog === undefined ? (
@@ -54,7 +108,7 @@ export function BlogDetailsPage() {
             Blog not found or unavailable.
           </p>
         ) : (
-          <article className="mx-auto max-w-3xl">
+          <article className="mx-auto w-full max-w-3xl">
             {blog.coverImageUrl && (
               <img src={blog.coverImageUrl} alt={blog.title} className="mb-8 aspect-[4/3] w-full rounded-xl object-cover" />
             )}
@@ -79,59 +133,125 @@ export function BlogDetailsPage() {
                 ))
               ) : (
                 <>
-                {/* teaser only if it isnt empty */}
-                {blog.previewContent && (
-                  <p className="mb-6 leading-relaxed text-foreground">
-                    {blog.previewContent}
-                  </p>
-                )}
-
-                {/* unlock this article */}
-                <div className="relative mt-8 min-h-[28rem] overflow-hidden">
-                  <div className="pointer-events-none absolute inset-0 overflow-hiddenpx-2 pt-2 opacity-60">
-                    <div className="space-y-4 blur-[3px]">
-                      <p className="text-sm leading-7 text-gray-700">{blog.previewContent}</p>
-                      <p className="text-sm leading-7 text-gray-700">{blog.description}</p>
-                      <p className="text-sm leading-7 text-gray-700">{blog.previewContent}</p>
-                    </div>
-                  </div>
-
-                  <section className="relative z-10 mx-auto mt-10 max-w-xl rounded-2xl border bg-white p-6 shadow-xl">
-                    <h2 className="text-center font-serif text-xl">
-                      Unlock this article
-                    </h2>
-                    <p className="mt-2 text-center">
-                      {blog.currency} {blog.priceAmount}
+                  {/* teaser only if it isnt empty */}
+                  {blog.previewContent && (
+                    <p className="mb-6 leading-relaxed text-foreground">
+                      {blog.previewContent}
                     </p>
+                  )}
 
-                    <p className="mt-6 text-sm">Choose a Mobile Money network</p>
-                    <div className="mt-2 grid grid-cols-2 gap-3">
-                      <Button type="button" variant={selectedProvider === "MTN" ? "default" : "outline"} onClick={() => setSelectedProvider("MTN")}>
-                        MTN Mobile Money
-                      </Button>
-                      <Button type="button" variant={selectedProvider === "Airtel" ? "default" : "outline"} onClick={() => setSelectedProvider("Airtel")}>
-                        Airtel Money
-                      </Button>
+                  {/* unlock this article */}
+                  <div className="relative mt-8 min-h-[28rem] overflow-hidden">
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden px-2 pt-2 opacity-60">
+                      <div className="space-y-4 blur-[3px]">
+                        <p className="text-sm leading-7 text-gray-700">{blog.previewContent}</p>
+                        <p className="text-sm leading-7 text-gray-700">{blog.description}</p>
+                        <p className="text-sm leading-7 text-gray-700">{blog.previewContent}</p>
+                      </div>
                     </div>
 
-                    <label htmlFor="demo-phone" className="mt-5 block text-sm">
-                      Mobile Money phone number
-                    </label>
-                    <input type="tel" id="demo-phone" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} className="mt-2 w-full rounded-lg border px-3 py-2" placeholder="Enter your number" />
+                    <section className="relative z-10 mx-auto mt-10 max-w-xl rounded-2xl border bg-white p-6 shadow-xl" >
+                      <div className="flex items-center justify-center gap-3">
+                        <span aria-hidden="true" className="rounded-lg border p-2">🔒</span>
+                        <h2 className="text-center font-serif text-xl">
+                          Support Independent Writing &amp; Unlock Full Blog
+                        </h2>
+                      </div>
 
-                    <Button type="button" className="mt-5 w-full" onClick={() =>
-                      setDemoMessage(`Demo only: ${selectedProvider} selected. No payment was made.`)
-                    }>
-                      Continue with {selectedProvider}
-                    </Button>
-
-                    {demoMessage && (
-                      <p className="mt-3 text-center text-sm" role="status">
-                        {demoMessage}
+                      <p className="mx-auto mt-4 w-fit rounded-full border border-amber-300 px-4 py-2 text-xs uppercase tracking-wide">
+                        One-time reader contribution
+                        <strong className="ml-3 text-sm">
+                          ITX {blog.priceAmount.toLocaleString()}
+                        </strong>
                       </p>
-                    )}
-                  </section>
-                </div>
+
+                      <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+                        <button type="button" aria-pressed={accessMode === "new"} onClick={() => setAccessMode("new")} className={`rounded-lg px-3 py-2 text-xs ${accessMode === "new" ? "bg-white shadow-sm" : "text-muted-foreground"
+                          }`}>
+                          New Access (Mobile Money)
+                        </button>
+
+                        <button type="button" aria-pressed={accessMode === "restore"} onClick={() => setAccessMode("restore")} className={`rounded-lg px-3 py-2 text-xs ${accessMode === "restore" ? "bg-white shadow-sm" : "text-muted-foreground"
+                          }`}>
+                          Returning Reader (Restore)
+                        </button>
+
+                      </div>
+
+                      {accessMode === "new" ?
+                        // left side of this ternary
+                        (
+                          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <label htmlFor="buyer-email" className="block text-xs font-medium">
+                                Your Email Address
+                              </label>
+                              <input type="email"
+                                id="buyer-email"
+                                autoComplete="email"
+                                value={buyerEmail}
+                                onChange={(event) => setBuyerEmail(event.target.value)}
+                                className="mt-2 h-10 w-full rounded-lg border bg-card px-3 text-sm"
+                                placeholder="you@example.com"
+                              />
+                              <p className="mt-1 text-[11px] text-muted-foreground">
+                                Used for your purchase record.
+                              </p>
+                            </div>
+
+                            <div>
+                              <label htmlFor="demo-phone" className="block text-xs font-medium">
+                                IotecPay test number
+                              </label>
+                              <input type="tel"
+                                id="demo-phone"
+                                inputMode="numeric"
+                                value={phoneNumber}
+                                onChange={(event) => setPhoneNumber(event.target.value)}
+                                className="mt-2 h-10 w-full rounded-lg border bg-card px-3 text-sm"
+                                placeholder="0111777770" />
+
+                              <p className="mt-1 text-[11px] text-muted-foreground">
+                                For this ITX test, use 0111777770-0111777779.
+                              </p>
+                            </div>
+                            {/* The button now calls handleStartPurchase, which calls your Convex action. Disabling it after a purchase ID is returned helps prevent accidentally starting another test request.
+The status message displays the action’s initial result. Pending still means “wait and check,” not “paid and unlocked.” */}
+                            <Button
+                              type="button"
+                              disabled={isStartingPurchase || Boolean(purchaseId)}
+                              onClick={handleStartPurchase}
+                              className="mt-1 h-10 w-full sm:col-span-2">
+                              {isStartingPurchase ? "Starting test..." : "Pay via Mobile Money & Read Now."}
+                            </Button>
+
+                            <p className="text-xs text-muted-foreground sm:col-span-2">
+                              Test prompt: this is a staging demonstration, not a live payment.
+                            </p>
+                          </div>
+
+                        )
+                        :
+                        // right side of this ternary
+                        (
+                          <p className="text-xs text-muted-foreground" role="status">
+                            Restore access is not connected yet.
+                          </p>
+                        )}
+
+                      {purchaseMessage && (
+                        <p className="mt-4 text-center text-sm" role="status">
+                          {purchaseMessage}
+                        </p>
+                      )}
+
+                      {purchaseId && (
+                        <p className="mt-2 text-center text-xs text-muted-foreground">
+                          Purchase request saved. We'll use it to check the payment status.
+                        </p>
+                      )}
+                    </section>
+                  </div>
                 </>
 
               )}
