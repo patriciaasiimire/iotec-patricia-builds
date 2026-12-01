@@ -256,6 +256,17 @@ The status message displays the actionâ€™s initial result. Pending still means â
                               {isStartingPurchase ? "Starting test..." : "Pay via Mobile Money & Read Now."}
                             </Button>
 
+                            {purchaseId && (
+                              <Button
+                              type="button"
+                              variant="outline"
+                              disabled={isCheckingPurchase}
+                              onClick={handleCheckPurchaseStatus}
+                              className="w-full sm:col-span-2">
+                                {isCheckingPurchase ? "Checking..." : "Check payment status"}
+                              </Button>
+                            )}
+
                             <p className="text-xs text-muted-foreground sm:col-span-2">
                               Test prompt: this is a staging demonstration, not a live payment.
                             </p>
