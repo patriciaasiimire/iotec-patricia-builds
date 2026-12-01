@@ -6,7 +6,7 @@ import { getIotecPayToken } from "./iotecPay/iotecPayToken";
 import { startIotecCollection } from "./iotecPay/iotecPayApi";
 import { getIotecCollectionStatus } from "./iotecPay/iotecPayApi";
 import { api, internal } from "./_generated/api";
-import { attachProviderTransactionId } from "./purchases";
+// import { attachProviderTransactionId } from "./purchases";
 import { Id } from "./_generated/dataModel";
 
 // token helpers

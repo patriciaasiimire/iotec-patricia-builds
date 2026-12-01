@@ -1,6 +1,6 @@
 import {Resend} from "@convex-dev/resend";
 import {components} from "./_generated/api";
-import { internalAction, internalMutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import {v} from "convex/values";
 
 const resend = new Resend(components.resend, {});
