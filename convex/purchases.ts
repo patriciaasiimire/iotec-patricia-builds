@@ -104,6 +104,39 @@ export const getPurchaseForCollection = internalQuery({
     },
 });
 
+export const getPurchasedBlogContent = internalQuery({
+    // This returns the text only if the purchase is for this blog, succeeded, and has the matching unexpired token hash. now comes from the action in the next step so the query stays deterministic.
+    args: {
+        blogId: v.id("blogs"),
+        purchaseId: v.id("blogPurchases"),
+        accessTokenHash: v.string(),
+        now: v.number(),
+    },
+    returns: v.union(v.null(), v.array(v.string())),
+    handler: async (ctx, args) => {
+        const purchase = await ctx.db.get(args.purchaseId);
+
+        if (
+            !purchase ||
+            purchase.blogId !== args.blogId ||
+            purchase.status !== "succeeded" ||
+            purchase.accessTokenHash !== args.accessTokenHash ||
+            purchase.accessTokenExpiresAt === undefined ||
+            purchase.accessTokenExpiresAt <= args.now
+        ) {
+            return null;
+        }
+
+        const blog = await ctx.db.get(args.blogId);
+
+        if (!blog || blog.status !== "published" || blog.isFree) {
+            return null;
+        }
+
+        return blog.content;
+    },
+});
+
 export const attachProviderTransactionId = internalMutation({
     // internalMutation means the website can’t call this directly.
     // Later, our backend payment action will call it with Iotec’s returned id.
