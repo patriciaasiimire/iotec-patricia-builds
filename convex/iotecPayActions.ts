@@ -290,3 +290,38 @@ export const startBlogPurchase = action({
       };
     },
 });
+
+
+export const getPurchasedBlogContent = action({
+    // The browser sends the raw token,
+    // but this action hashes it before asking the private query to check it.
+    // The raw token and hash are never returned by this action.
+    args: {
+        blogId: v.id("blogs"),
+        purchaseId: v.id("blogPurchases"),
+        accessToken: v.string(),
+    },
+    returns: v.union(
+        v.null(),
+        v.array(v.string())),
+    handler: async (ctx, args): Promise<string[] | null> => {
+        if (!/^[0-9a-f]{64}$/.test(args.accessToken)) {
+            return null;
+        }
+
+        const accessTokenHash = await hashAccessToken(args.accessToken);
+
+        const content: string[] | null = await ctx.runQuery(
+            internal.purchases.getPurchasedBlogContent,
+            {
+                blogId: args.blogId,
+                purchaseId: args.purchaseId,
+                accessTokenHash,
+                now: Date.now(),
+            }
+        );
+
+        return content;
+    }
+
+});

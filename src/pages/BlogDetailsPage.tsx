@@ -27,6 +27,12 @@ export function BlogDetailsPage() {
   const [purchaseMessage, setPurchaseMessage] = useState("");
   const [purchaseId, setPurchaseId] = useState<Id<"blogPurchases"> | null>(null);
 
+  const [accessToken, setAccessToken] = useState<string | null>(null); // The token is null until this browser has one.
+  const [paidContent, setPaidContent] = useState<{
+    blogId: Id<"blogs">,
+    paragraphs: string[],
+  } | null>(null); // paidContent also remembers which blog it belongs to, so switching to another blog won’t display the previous article.
+
   // accessMode remembers which tab the reader selected.
   const [accessMode, setAccessMode] = useState<"new" | "restore">("new");
   // track when a check is in progress
@@ -47,6 +53,7 @@ export function BlogDetailsPage() {
 
       if (savedPurchaseId && savedAccessToken) {
         setPurchaseId(savedPurchaseId as Id<"blogPurchases">);
+        setAccessToken(savedAccessToken);
       } else if (savedPurchaseId || savedAccessToken) {
         setPurchaseMessage("Saved access information is incomplete in this browser.")
       }
@@ -58,6 +65,10 @@ export function BlogDetailsPage() {
   const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
   // status-check function
   const checkPurchaseStatus = useAction(api.iotecPayActions.syncPurchaseStatus);
+
+  const getPurchasedBlogContent = useAction(
+    api.iotecPayActions.getPurchasedBlogContent,
+  );
 
   // useAction gives the component a function that calls your public Convex action.
   // We use api... because the browser must not call internal functions.
@@ -97,6 +108,7 @@ export function BlogDetailsPage() {
       });
 
       setPurchaseId(result.purchaseId);
+      setAccessToken(result.accessToken);
 
       try {
         localStorage.setItem(`blog-purchase:${blog._id}`, result.purchaseId);
@@ -127,10 +139,31 @@ export function BlogDetailsPage() {
     setPurchaseMessage("Checking payment status...");
 
     try {
-      const status = await checkPurchaseStatus({purchaseId});
+      const status: "pending" | "succeeded" | "failed" =
+      await checkPurchaseStatus({purchaseId});
 
       if (status === "succeeded") {
-        setPurchaseMessage("Payment confirmed. The paid article is not unlocked yet.");
+        if (!blog || !accessToken) {
+          setPurchaseMessage("Payment confirmed, but this browser has no saved access token.");
+          return;
+        }
+
+        const content: string[] | null = await getPurchasedBlogContent({
+          blogId: blog._id,
+          purchaseId,
+          accessToken,
+        });
+
+        if (content === null) {
+          setPurchaseMessage("Payment is confirmed, but this token is invalid or expired.");
+          return;
+        }
+
+        setPaidContent({
+          blogId: blog._id,
+          paragraphs: content
+        });
+        setPurchaseMessage("Payment confirmed. The full article is unlocked.");
       } else if (status === "failed") {
         setPurchaseMessage("The payment did not succeed.");
       } else {
