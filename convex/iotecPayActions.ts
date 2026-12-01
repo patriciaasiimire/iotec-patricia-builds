@@ -10,6 +10,25 @@ import { attachProviderTransactionId } from "./purchases";
 import { Id } from "./_generated/dataModel";
 
 // token helpers
+function createAccessToken(): string {
+    // makes a random 32-byte token.
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashAccessToken(token: string): Promise<string> {
+    // then turns token created above into a one-way SHA-256 hash—the hash is what Convex stores.
+    // The raw token is the reader’s access key.
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(token),
+    );
+
+    return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+    ).join("");
+}
 
 export const testIotecAuthentication = internalAction({
     // internalAction means this is for backend testing,
@@ -207,6 +226,7 @@ type StartBlogPurchaseResult = {
     purchaseId: Id<"blogPurchases">,
     providerTransactionId: string,
     status: string,
+    accessToken: string;
 }
 // startBlogPurchase action in iotecPayActions.ts has four stages:
 
@@ -224,6 +244,7 @@ export const startBlogPurchase = action({
         purchaseId: v.id("blogPurchases"),
         providerTransactionId: v.string(),
         status: v.string(),
+        accessToken: v.string(),
     }),
     handler: async (ctx, args): Promise<StartBlogPurchaseResult> => {
       const purchase: PendingBlogPurchase = await ctx.runMutation(
@@ -248,10 +269,24 @@ export const startBlogPurchase = action({
         },
       );
 
+      const accessToken = createAccessToken();
+      const accessTokenHash = await hashAccessToken(accessToken);
+      const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000; // 30days
+
+      await ctx.runMutation(
+        internal.purchases.savePurchaseAccessTokenHash,
+        {
+            purchaseId: purchase.purchaseId,
+            accessTokenHash,
+            expiresAt,
+        }
+      );
+
       return {
         purchaseId: purchase.purchaseId,
         providerTransactionId: collection.id,
         status: collection.status,
+        accessToken,
       };
     },
 });
