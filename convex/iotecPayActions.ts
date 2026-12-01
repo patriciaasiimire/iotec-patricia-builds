@@ -1,11 +1,13 @@
 // test the token only
 
-import { internalAction } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
 import {ConvexError, v} from "convex/values";
 import { getIotecPayToken } from "./iotecPay/iotecPayToken";
 import { startIotecCollection } from "./iotecPay/iotecPayApi";
 import { getIotecCollectionStatus } from "./iotecPay/iotecPayApi";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { attachProviderTransactionId } from "./purchases";
+import { Id } from "./_generated/dataModel";
 
 export const testIotecAuthentication = internalAction({
     // internalAction means this is for backend testing,
@@ -170,4 +172,84 @@ export const syncPurchaseStatus = internalAction({
     // The action uses the saved provider ID,
     // then translates Iotec’s Success/Failed into your app’s lowercase status and saves it.
     // It still does not unlock the article or send an email
+});
+
+// Typescript first showed an error that it implicitly assigned type 'any'
+// Why it happens
+// Convex builds the api and internal types from every function in my project,
+// If the handler's return type depends on ctx.runMutation(api....),
+// and that function's type depends on api,
+// TypeScript goes in a circle and gives up with implicitly has type 'any'
+
+// the function we are calling, createPendingBlogPurchase, returns the following
+// returns: v.object({
+        // purchaseId: v.id("blogPurchases"),           turns to    purchaseId: Id<:"blogPurchases">
+        // externalId: v.string(),                      turns to    externalId: string
+        // amount: v.number(),                          turns to    amount: number
+        // currency: v.literal("ITX"),                  turns to    currency: "ITX" a literal remains as is
+// its these that we need to turn into a type one by one in order to remove this error
+
+// the next fix: what startBlogPurchase itself returns
+// purchaseId: v.id("blogPurchases"),       turns to purchaseId: Id<"blogPurchase">
+// providerTransactionId: v.string(),       turns to providerTransactionId: string
+// status: v.string(),                      turns to status: string
+
+type PendingBlogPurchase = {
+    purchaseId: Id<"blogPurchases">,
+    externalId: string,
+    amount: number,
+    currency: "ITX",
+};
+
+type StartBlogPurchaseResult = {
+    purchaseId: Id<"blogPurchases">,
+    providerTransactionId: string,
+    status: string,
+}
+// startBlogPurchase action in iotecPayActions.ts has four stages:
+
+// - createPendingBlogPurchase creates an order in Convex. It gets the price from the blog record, not from the browser.
+// - startIotecCollection sends Iotec the payer’s phone number, saved amount, and app-generated reference.
+// - attachProviderTransactionId saves the ID Iotec returns onto that order.
+// - The action returns the purchase ID, Iotec ID, and initial status—usually Pending.
+export const startBlogPurchase = action({
+    args: {
+        blogId: v.id("blogs"),
+        buyerEmail: v.string(),
+        payer: v.string(),
+    },
+    returns: v.object({
+        purchaseId: v.id("blogPurchases"),
+        providerTransactionId: v.string(),
+        status: v.string(),
+    }),
+    handler: async (ctx, args): Promise<StartBlogPurchaseResult> => {
+      const purchase: PendingBlogPurchase = await ctx.runMutation(
+        api.purchases.createPendingBlogPurchase,
+        {
+            blogId: args.blogId,
+            buyerEmail: args.buyerEmail,
+        },
+      );
+
+      const collection = await startIotecCollection({
+        externalId: purchase.externalId,
+        payer: args.payer,
+        amount: purchase.amount,
+      });
+
+      await ctx.runMutation(
+        internal.purchases.attachProviderTransactionId,
+        {
+            purchaseId: purchase.purchaseId,
+            providerTransactionId: collection.id,
+        },
+      );
+
+      return {
+        purchaseId: purchase.purchaseId,
+        providerTransactionId: collection.id,
+        status: collection.status,
+      };
+    },
 });
