@@ -3,7 +3,7 @@ import { useAction, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { useLocation } from "../navigation/RouterContext";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,25 @@ export function BlogDetailsPage() {
   // Read ID from the url
   const { search } = useLocation();
   const blogId = new URLSearchParams(search).get('id');
+
+  // an effect to restore the purchase ID when the page reloads
+  useEffect(() => {
+    if (!blogId) return;
+
+    try {
+      const savedPurchaseId = localStorage.getItem(`blog-purchase:${blogId}`);
+      const savedAccessToken = localStorage.getItem(`blog-access:${blogId}`);
+
+      if (savedPurchaseId && savedAccessToken) {
+        setPurchaseId(savedPurchaseId as Id<"blogPurchases">);
+      } else if (savedPurchaseId || savedAccessToken) {
+        setPurchaseMessage("Saved access information is incomplete in this browser.")
+      }
+    } catch {
+      setPurchaseMessage("This browser could not read saved access information.");
+    }
+  }, [blogId]);
+
   const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
   // status-check function
   const checkPurchaseStatus = useAction(api.iotecPayActions.syncPurchaseStatus);
@@ -78,6 +97,16 @@ export function BlogDetailsPage() {
       });
 
       setPurchaseId(result.purchaseId);
+
+      try {
+        localStorage.setItem(`blog-purchase:${blog._id}`, result.purchaseId);
+        localStorage.setItem(`blog-access:${blog._id}`, result.accessToken);
+      } catch {
+        setPurchaseMessage(
+          "The test request started, but this browser could not have access. Keep this page open."
+        );
+        return;
+      }
       setPurchaseMessage(
         `Iotec status: ${result.status}. This is a staging test; the article is not unlocked yet.`,
       );
