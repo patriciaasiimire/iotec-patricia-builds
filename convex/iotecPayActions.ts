@@ -9,6 +9,8 @@ import { api, internal } from "./_generated/api";
 import { attachProviderTransactionId } from "./purchases";
 import { Id } from "./_generated/dataModel";
 
+// token helpers
+
 export const testIotecAuthentication = internalAction({
     // internalAction means this is for backend testing,
     // not something your webpage can call.
