@@ -119,7 +119,7 @@ type PurchaseForStatusCheck = {
     providerTransactionId: string | null;
 };
 // action that checks the Iotec transaction ID already saved on a purchase and records a final result.
-export const syncPurchaseStatus = internalAction({
+export const syncPurchaseStatus = action({
     args: {
         purchaseId: v.id("blogPurchases"),
     },
