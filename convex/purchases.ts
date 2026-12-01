@@ -134,6 +134,36 @@ export const attachProviderTransactionId = internalMutation({
     },
 });
 
+export const savePurchaseAccessTokenHash = internalMutation({
+    // This is an internal mutation, so the browser cannot call it directly. Later, the purchase action will generate a secret token, calculate its hash, and call this function. Convex stores the hash and expiry—not the usable token itself.
+    args: {
+        purchaseId: v.id("blogPurchases"),
+        accessTokenHash: v.string(),
+        expiresAt: v.number(),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const purchase = await ctx.db.get(args.purchaseId);
+
+        if (!purchase) {
+            throw new ConvexError("Purchase not found");
+        }
+        if (purchase.status !== "pending" || purchase.accessTokenHash) {
+            throw new ConvexError("An access token cannot be added to this purchase.");
+        }
+        if (!/^[0-9a-f]{64}$/.test(args.accessTokenHash)) {
+            throw new ConvexError("Invalid access-token hash.");
+        }
+
+        await ctx.db.patch(args.purchaseId, {
+            accessTokenHash: args.accessTokenHash,
+            accessTokenExpiresAt: args.expiresAt,
+        });
+
+        return null;
+    },
+});
+
 export const recordIotecFinalStatus = internalMutation({
     // The checks make sure we update the right purchase,
     // don’t overwrite a different final result,
