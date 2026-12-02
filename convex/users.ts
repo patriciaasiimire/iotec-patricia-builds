@@ -1,4 +1,5 @@
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
+import {components} from "./_generated/api";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
@@ -58,4 +59,50 @@ export const currentUser = query({
             isAdmin: user.isAdmin === true,
         };
     },
+});
+
+export const transferAdmin = mutation({
+    args: {
+        newAdminUsername: v.string(),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const currentAdminId = await getAuthUserId(ctx);
+
+        if (currentAdminId === null) {
+            throw new Error("You must be signed in to transfer admin access");
+        }
+
+        const currentAdmin = await ctx.db.get(currentAdminId);
+
+        if (currentAdmin?.isAdmin !== true) {
+            throw new Error("Only an existing admin can transfer admin access.");
+            
+        }
+
+        const newAdminId = await ctx.runQuery(
+            components.authUsername.public.getUserIdByUsername,
+            { username: args.newAdminUsername },
+        );
+
+        if (newAdminId == null) {
+            throw new Error("No account was found with that username.");
+            
+        }
+
+        if (newAdminId === currentAdminId) {
+            throw new Error("Choose a different account from your current one.");
+            
+        }
+
+        const newAdmin = ctx.db.normalizeId("users", newAdminId); // Checks that the string really is a users ID and returns Id<"users"> | null
+
+        if (!newAdmin) {
+            throw new Error("The selected account doesn't exist in the app.");
+            
+        }
+
+        await ctx.db.patch(currentAdminId, {isAdmin: false});
+        await ctx.db.patch(newAdmin, {isAdmin: true});
+    }
 });
