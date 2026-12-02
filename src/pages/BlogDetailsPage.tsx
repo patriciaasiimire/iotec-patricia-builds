@@ -38,6 +38,8 @@ export function BlogDetailsPage() {
   // track when a check is in progress
   const [isCheckingPurchase, setIsCheckingPurchase] = useState(false);
 
+  // This is a boolean: false means idle; true means the request is in progress. We’ll use it to disable the button and show “Sending…” while waiting.
+  const [isRequestingRestore, setIsRequestingRestore] = useState(false);
 
   // Read ID from the url
   const { search } = useLocation();
@@ -49,6 +51,11 @@ export function BlogDetailsPage() {
 
   const getPurchasedBlogContent = useAction(
     api.iotecPayActions.getPurchasedBlogContent,
+  );
+
+  // useAction gives React a function to call the public Convex action. The generated api type tells TypeScript which arguments it needs: a blog ID and an email.
+  const requestBlogRestore = useAction(
+    api.iotecPayActions.requestBlogRestore,
   );
 
   // useAction gives the component a function that calls your public Convex action.
@@ -200,6 +207,40 @@ export function BlogDetailsPage() {
       setIsStartingPurchase(false);
     }
   };
+
+//   What this handler below does:
+// Checks the blog: !blog means it hasn’t loaded; a free blog doesn’t need purchase restoration.
+// Cleans the email: trim() removes accidental spaces around it.
+// Calls Convex: blog._id identifies this article; the email tells the backend which purchase to look for.
+// Shows a neutral message: it doesn’t tell a stranger whether that email has bought the article.
+// Handles errors and loading: catch displays a failure, and finally always re-enables the button.
+// The explicit Promise<void> means “this async function finishes without returning a value.” The Convex action itself also returns null; its job is sending the request, not giving the page purchase data.
+const handleRequestRestore = async (): Promise<void> => {
+  if (!blog || blog.isFree) return;
+
+  const email = buyerEmail.trim();
+
+  if (!email) {
+    setPurchaseMessage("Enter the email address used for your purchase.");
+    return;
+  }
+
+  setIsRequestingRestore(true);
+  setPurchaseMessage('Requesting a restore link...');
+
+  try {
+    await requestBlogRestore({
+      blogId: blog._id,
+      buyerEmail: email,
+    });
+
+    setPurchaseMessage("If a successful purchase matches this email, a restore link has been sent. Check your email.");
+  } catch (error) {
+    setPurchaseMessage(error instanceof Error ? error.message : "Could not request a restore link.");
+  } finally {
+    setIsRequestingRestore(false);
+  }
+};
 
   const handleCheckPurchaseStatus = async (): Promise<void> => {
     // This sends the saved purchase ID to Convex. Convex checks Iotec and returns the status; the page displays the result. Notice that even a successful payment does not unlock the article yet.
