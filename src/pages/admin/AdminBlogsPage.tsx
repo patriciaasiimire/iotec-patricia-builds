@@ -5,6 +5,8 @@ import { api } from "../../../convex/_generated/api";
 import { PasskeySignInForm } from '@/components/PasskeySignInForm';
 import { useState } from 'react';
 import type { Id } from '../../../convex/_generated/dataModel';
+import { UsernamePasswordSignInForm } from '@/components/UsernamePasswordSignInForm';
+
 
 export function AdminBlogsPage() {
 
@@ -204,6 +206,8 @@ export function AdminBlogsPage() {
 so that’s where the sign-in form belongs. When sign-in succeeds,
 Convex changes the auth state and this form disappears. */}
     <Unauthenticated>
+      <UsernamePasswordSignInForm />
+      <p>Or continue with your passkey:</p>
       <PasskeySignInForm />
     </Unauthenticated>
 
