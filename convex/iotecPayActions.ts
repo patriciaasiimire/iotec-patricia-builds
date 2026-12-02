@@ -370,6 +370,71 @@ export const requestBlogRestore = action ({
     },
 });
 
+// This is the public action that redeems the emailed link.
+// It checks the restore token with the internal mutation you just added, then gives the browser a new access token.
+// The restore token itself is never returned.
+type RedeemBlogRestoreResult = {
+    blogId: Id<"blogs">;
+    purchaseId: Id<"blogPurchases">;
+    accessToken: string;
+} | null;
+export const redeemBlogRestore = action({
+    args: {
+        purchaseId: v.id("blogPurchases"),
+        restoreToken: v.string(),
+    },
+    returns: v.union(
+        v.null(),
+        v.object({
+            blogId: v.id("blogs"),
+            purchaseId: v.id("blogPurchases"),
+            accessToken: v.string(),
+        }),
+    ),
+    handler: async (ctx, args): Promise<RedeemBlogRestoreResult> => {
+        if (!/^[0-9a-f]{64}$/.test(args.restoreToken)) {
+            return null;
+        }
+
+        const now: number = Date.now();
+        const restoreTokenHash: string = await hashAccessToken(args.restoreToken);
+        const accessToken: string = createAccessToken();
+        const newAccessTokenHash: string = await hashAccessToken(accessToken);
+        const accessTokenExpiresAt: number = now + 30 * 24 * 60 * 60 * 1000;
+        const blogId: Id<"blogs"> | null = await ctx.runMutation(
+            internal.purchases.redeemBlogRestoreToken,
+            {
+                purchaseId: args.purchaseId,
+                restoreTokenHash,
+                newAccessTokenHash,
+                now,
+                accessTokenExpiresAt,
+            },
+        );
+
+        if (blogId === null) {
+            return null;
+        }
+
+        return {
+            blogId,
+            purchaseId: args.purchaseId,
+            accessToken,
+        };
+    },
+});
+// What each block in the above function is doing
+// RedeemBlogRestoreResult describes the two possible outcomes: either null (invalid, expired, or already-used link), or the blog and purchase IDs plus the new access token. The | means “either this shape or that shape.”
+// args says the link must provide a purchase ID and restore token. Convex checks that the ID belongs to the blogPurchases table.
+// returns describes the same success-or-failure shape at runtime. Keeping it aligned with the TypeScript type helps catch mistakes.
+// The first if rejects tokens that don’t have the expected 64-character hexadecimal shape. This is a quick check before doing cryptographic work.
+// The token variables do different jobs:
+// restoreTokenHash is compared with the hash saved for the emailed link.
+// accessToken is a new secret for this browser.
+// newAccessTokenHash is what the database stores for that browser token.
+// ctx.runMutation(...) asks the private function to atomically verify and consume the one-time link. The explicit Id<"blogs"> | null type means the result will be a blog ID if valid, otherwise null.
+// The final return sends the new access token to the browser only on success. The page can store it and use the existing content-access action.
+
 export const getPurchasedBlogContent = action({
     // The browser sends the raw token,
     // but this action hashes it before asking the private query to check it.
