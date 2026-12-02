@@ -60,6 +60,11 @@ export function AdminBlogsPage() {
   // useMutation gives the component a function for asking Convex to create the blog.
   // Convex’s generated types will tell TypeScript which fields that function needs.
 
+  const transferAdmin = useMutation(api.users.transferAdmin);
+  const [newAdminUsername, setNewAdminUsername] = useState("");
+  const [isTransferring, setIsTransferring] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+
 
   const currentUser = useQuery(api.users.currentUser, {});
   // This asks Convex for the current visitor’s own admin status.
@@ -220,6 +225,42 @@ Convex changes the auth state and this form disappears. */}
         <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground">
           Articles &amp; Essays
         </h1>
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setTransferError(null);
+            setIsTransferring(true);
+
+            try {
+              await transferAdmin({
+                newAdminUsername: newAdminUsername.trim(),
+              });
+            } catch (error) {
+              console.error("Admin transer failed:", error);
+              setTransferError(error instanceof Error ? error.message : "Could not transfer admin access.",);
+            } finally {
+              setIsTransferring(false);
+            }
+          }}
+        >
+          <label htmlFor="new-admin-username">New admin account username</label>
+          <input
+          id='new-admin-username'
+          value={newAdminUsername}
+          onChange={(event) => setNewAdminUsername(event.target.value)}
+          required
+          disabled={isTransferring}
+           />
+
+           <Button
+           type='submit'
+           disabled={isTransferring || newAdminUsername.trim() === ""}
+           >
+            {isTransferring ? "Transferring access..." : "Transfer admin access"}
+           </Button>
+
+           {transferError !== null && <p role='alert'>{transferError}</p> }
+        </form>
         <Button
           onClick={() => setIsFormOpen(true)}
           type="button"
