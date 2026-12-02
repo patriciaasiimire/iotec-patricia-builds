@@ -1,6 +1,7 @@
 // test the token only
 
-import { action, internalAction } from "./_generated/server";
+import { action, internalAction, env } from "./_generated/server";
+// env lets a backend function read values configured in Convex, including the BLOG_APP_URL you set.
 import {ConvexError, v} from "convex/values";
 import { getIotecPayToken } from "./iotecPay/iotecPayToken";
 import { startIotecCollection } from "./iotecPay/iotecPayApi";
@@ -294,6 +295,80 @@ export const startBlogPurchase = action({
     },
 });
 
+type SuccessfulPurchaseForRestore ={
+    // This tells TypeScript the exact fields returned by the private lookup. The Id<"blogPurchases"> is more specific than an ordinary string: it represents an ID for a purchase row.
+    purchaseId: Id<"blogPurchases">;
+    buyerEmail: string;
+};
+export const requestBlogRestore = action ({
+    // args and returns: Convex validates what the browser sends
+    // and what the action returns. The browser sends the blog ID and email;
+    // the action always returns null.
+    args: {
+        blogId: v.id("blogs"),
+        buyerEmail: v.string(),
+    },
+    returns: v.null(),
+
+    handler: async (ctx, args): Promise<null> => {
+        // Normalize and validate email: trim() removes accidental spaces, toLowerCase() makes email matching consistent, and the regular expression checks its basic shape.
+        const buyerEmail = args.buyerEmail.trim().toLowerCase();
+
+        if (
+            buyerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)
+        ) {
+            throw new ConvexError("Enter a valid email address.");
+        }
+
+        const purchase: SuccessfulPurchaseForRestore | null =
+            await ctx.runQuery(
+                // Look up the purchase: ctx.runQuery(...) calls the private query. The explicit SuccessfulPurchaseForRestore | null type means “we found the matching purchase, or we didn’t.”
+                internal.purchases.findSuccessfulPurchaseForRestore,
+                {
+                    blogId: args.blogId,
+                    buyerEmail,
+                },
+            );
+
+            if (!purchase) {
+                // Return null if there’s no match: The browser won’t be told whether an email has purchased the article. That avoids exposing purchase records to other people.
+                return null;
+            }
+
+            const appUrl = env.BLOG_APP_URL?.replace(/\/$/, "");
+            if (!appUrl) {
+                throw new ConvexError("BLOG_APP_URL is not configured in Convex.");
+            }
+
+            // Create the temporary key: restoreToken is the secret key; restoreTokenHash is its one-way fingerprint for the database. The link expires after 15 minutes.
+            const restoreToken = createAccessToken();
+            const restoreTokenHash = await hashAccessToken(restoreToken);
+            const restoreTokenExpiresAt = Date.now() + 15 * 60 * 1000;
+
+            const linkParams = new URLSearchParams({
+                id: args.blogId,
+                restorePurchaseId: purchase.purchaseId,
+                restoreToken,
+            });
+
+            // Build the link: /blog is your blog-details route. The query parameters carry the blog ID, purchase ID, and temporary token back to the page.
+            const restoreUrl = `${appUrl}/blog?${linkParams.toString()}`;
+
+
+            // Queue the email privately: This calls the internal email mutation, which saves the hash and sends the link to the email recorded on the purchase—not an arbitrary address from the request.
+            const queued: null = await ctx.runMutation(
+                internal.sendEmails.queueBlogRestoreEmail,
+                {
+                    purchaseId: purchase.purchaseId,
+                    restoreTokenHash,
+                    restoreTokenExpiresAt,
+                    restoreUrl,
+                },
+            );
+
+            return queued;
+    },
+});
 
 export const getPurchasedBlogContent = action({
     // The browser sends the raw token,
