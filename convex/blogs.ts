@@ -71,14 +71,14 @@ export const listPublished = query({
         );
     },
 });
-
 // A few important ideas in that function above:
-
 // args: {} means the query doesn’t need any input.
 // returns describes the result’s shape, so Convex can validate it.
 // withIndex(...) uses the index you just added to select published blogs; take(50) keeps the result bounded.
 // coverImageUrl is generated from the stored image ID. It can be null if the image is unavailable.
 // The query deliberately leaves out content. Since you plan to add a paywall, don’t send paid article text to every visitor in the public list response.
+
+
 
 export const getPublishedById = query({
     args: {

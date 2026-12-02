@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import auth from "@convex-dev/auth/convex.config.js";
 import authPasskey from "@convex-dev/auth/components/passkey/convex.config.js";
 import authUsername from "@convex-dev/auth/components/username/convex.config.js";
+import authPassword from "@convex-dev/auth/components/password/convex.config.js";
 import resendComponent from "@convex-dev/resend/convex.config.js";
 
 const app = defineApp({
@@ -28,6 +29,7 @@ app.use(auth);
 app.use(authPasskey);
 app.use(authUsername);
 app.use(resendComponent); // This mounts Resend as a Convex component; it does not replace my auth components.
+app.use(authPassword); // This adds password support without removing passkeys or creating another database.
 
 export default app;
 
