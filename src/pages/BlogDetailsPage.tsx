@@ -455,9 +455,21 @@ The status message displays the actionâ€™s initial result. Pending still means â
                         :
                         // right side of this ternary
                         (
-                          <p className="text-xs text-muted-foreground" role="status">
-                            Restore access is not connected yet.
-                          </p>
+                          <div className="mt-5 grid gap-4">
+                            <div>
+                              <label htmlFor="restore-email" className="block text-xs font-medium">
+                                Email used for your purchase
+                              </label>
+                              <input type="email" id="restore-email" autoComplete="email" value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} className="mt-2 h-10 w-full rounded-lg border bg-card px-3 text-sm" placeholder="you@example.com" />
+                              <p className="mt-1 text-[11px] text-muted-foreground">
+                                We'll send a one-time link if we find a successful purchase for this blog.
+                              </p>
+                            </div>
+
+                            <Button type="button" disabled={isRequestingRestore || !buyerEmail.trim()} onClick={handleRequestRestore} className="w-full">
+                              {isRequestingRestore ? "Sending..." : "Email me a restore link"}
+                            </Button>
+                          </div>
                         )}
 
                       {purchaseMessage && (
