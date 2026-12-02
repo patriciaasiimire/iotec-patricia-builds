@@ -4,10 +4,17 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const createUser = internalMutation({
     args: {
-        method: v.object({
+        method: v.union(
+            // v.union means “accept either of these shapes.”
+            v.object({
             name: v.literal("usernamePasskey"),
             profile: v.object({}),
         }),
+        v.object({
+            name: v.literal("usernamePassword"),
+            profile: v.object({}),
+        }),
+    ),
     },
     returns: v.id("users"),
     handler: async (ctx) => {
@@ -16,7 +23,7 @@ export const createUser = internalMutation({
 });
 
 // internalMutation registers a backend-only write function. The browser can’t call it directly.
-// args checks the information Convex Auth passes when someone signs up. usernamePasskey names the method we chose.
+// args checks the information Convex Auth passes when someone signs up. method.name identifies which sign-in method is being used
 // returns: v.id("users") promises that the function will return the new user’s ID.
 // ctx.db.insert("users", {}) creates a user row. The empty {} is okay because we haven’t added app-specific user fields yet.
 // This function doesn’t make the user an admin. It only creates their user record
