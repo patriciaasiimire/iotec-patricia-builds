@@ -70,6 +70,17 @@ export function AdminBlogsPage() {
   // This asks Convex for the current visitor’s own admin status.
   // It doesn’t let the browser choose whose status to check.
 
+  const adminBlogs = useQuery(
+    // This means: “If the current user is an admin, ask Convex for the list; otherwise, don’t run that query.”
+    // The server-side admin check still protects the data either way.
+    // useQuery keeps the list connected to Convex, so after you create a blog,
+    // it should appear without you manually refreshing or reloading a local array.
+    // That’s the beginning of proving that Convex—not temporary page state
+    // is the source of truth.
+    api.blogs.listAdminBlogs,
+    currentUser?.isAdmin === true ? {} : "skip",
+  );
+
   // upload handler
   const handleUploadImage = async () => {
     setUploadError(null);
@@ -417,9 +428,37 @@ Convex changes the auth state and this form disappears. */}
         )}
 
       <div className="my-auto py-16">
-        <p className="text-sm text-muted-foreground">
-          Articles and essays management content will appear here.
-        </p>
+        <section className="mt-10">
+          <h2 className="mb-4 text-xl font-semibold">
+            Saved blogs
+          </h2>
+          {adminBlogs === undefined ? (
+            <p>Loading saved blogs...</p>
+          ) : adminBlogs.length === 0 ? (
+            <p>No blogs have been created yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {adminBlogs.map((blog) => (
+                <article key={blog._id} className="rounded-xl border p-4">
+                  <div className="flex items-start gap-4">
+                    {blog.coverImageUrl !== null && (
+                      <img src={blog.coverImageUrl} alt="" className="h-20 w-28 rounded-md object-cover" />
+                    )}
+
+                    <div>
+                      <h3 className="font-medium">{blog.title}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {blog.category} . {blog.status}
+                      </p>
+                      <p className="mt-1 text-sm">{blog.description}</p>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        }
+        </section>
       </div>
     </div>
       ) : (

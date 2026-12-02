@@ -78,7 +78,72 @@ export const listPublished = query({
 // coverImageUrl is generated from the stored image ID. It can be null if the image is unavailable.
 // The query deliberately leaves out content. Since you plan to add a paywall, don’t send paid article text to every visitor in the public list response.
 
+export const listAdminBlogs = query({
+//     The first check asks who is signed in; the next checks whether that person is an admin. Hiding this list in React isn’t enough—the backend must protect it too.
+// .take(100) puts a limit on the list, so it won’t try to load an unlimited number of blogs.
+// coverImageId is the permanent Storage ID; coverImageUrl is the displayable image link.
+// The returns validator describes the exact shape the browser is allowed to receive. We return the article content here because this query is only for an admin.
+// This query reads the database. It doesn’t create or modify any blog.
+    args: {},
+    returns: v.array(
+        v.object({
+            _id: v.id("blogs"),
+            title: v.string(),
+            description: v.string(),
+            content: v.array(v.string()),
+            category: v.string(),
+            status: v.union(
+                v.literal("draft"),
+                v.literal("published"),
+            ),
+            publishedAt: v.optional(v.number()),
+            coverImageId: v.id("_storage"),
+            coverImageUrl: v.union(
+                v.string(),
+                v.null()
+            ),
+            readTimeMinutes: v.number(),
+            priceAmount: v.number(),
+            currency: v.string(),
+            isFree: v.boolean(),
+        }),
+    ),
+    handler: async (ctx) => {
+        const userId = await getAuthUserId(ctx);
 
+        if (userId === null) {
+            throw new Error("Not signed in");;
+            
+        }
+
+        const user = await ctx.db.get(userId);
+
+        if (!user || user.isAdmin !== true) {
+            throw new Error("Not authorized");
+            
+        }
+
+        const blogs = await ctx.db.query("blogs").order("desc").take(100);
+
+        return await Promise.all(
+            blogs.map(async (blog) =>({
+                _id: blog._id,
+                title: blog.title,
+                description: blog.description,
+                content: blog.content,
+                category: blog.category,
+                status: blog.status,
+                publishedAt: blog.publishedAt,
+                coverImageId: blog.coverImageId,
+                coverImageUrl: await ctx.storage.getUrl(blog.coverImageId),
+                readTimeMinutes: blog.readTimeMinutes,
+                priceAmount: blog.priceAmount,
+                currency: blog.currency,
+                isFree: blog.isFree,
+            })),
+        );
+    },
+});
 
 export const getPublishedById = query({
     args: {
