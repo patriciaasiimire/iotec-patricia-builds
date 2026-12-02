@@ -3,6 +3,7 @@
 
 import { ConvexError, v } from "convex/values";
 import { env, internalMutation, internalQuery, mutation } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 
 export const createPendingBlogPurchase = mutation({
     args: {
@@ -101,6 +102,58 @@ export const getPurchaseForCollection = internalQuery({
 // externalId is the reference your app generated for Iotec.
 // providerTransactionId is Iotec’s transaction ID, which is currently empty on this row.
         };
+    },
+});
+
+// We’ll start with finding an eligible purchase. This step does not send an email yet. It teaches the backend how to find a successful purchase for the blog and email the reader enters.
+type SuccessfulPurchaseForRestore = {
+    purchaseId: Id<"blogPurchases">;
+    buyerEmail: string;
+};
+// In simple terms: it searches the purchase records for “this email, this blog, and payment succeeded.” The index makes that a focused lookup; .take(1) keeps it bounded. If there are multiple successful purchases, .order("desc") and .take(1) pick the newest match.
+
+// The result’s explicit TypeScript type says it can be either null or an object containing a purchase ID and email. This is an internalQuery, so readers cannot call it directly; the restore action will use it privately and give the reader the same neutral response whether a match exists or not.
+
+// Because Resend is still in test mode, real inboxes won’t receive these messages. For the demo, use delivered@resend.dev as the email on a new staging test purchase, so the restore link can be sent to Resend’s test recipient.
+
+export const findSuccessfulPurchaseForRestore = internalQuery({
+    args: {
+        blogId: v.id("blogs"),
+        buyerEmail: v.string(),
+    },
+    returns: v.union(
+        v.null(),
+        v.object({
+            purchaseId: v.id("blogPurchases"),
+            buyerEmail: v.string(),
+        }),
+    ),
+    handler: async (ctx, args):
+    Promise<SuccessfulPurchaseForRestore | null> => {
+        const buyerEmail = args.buyerEmail.trim().toLowerCase();
+
+        const matches = await ctx.db
+            .query("blogPurchases")
+            .withIndex("by_buyerEmail_and_blogId_and_status", (q) =>
+            q
+                .eq("buyerEmail", buyerEmail)
+                .eq("blogId", args.blogId)
+                .eq("status", "succeeded"),
+            )
+            .order("desc")
+            .take(1);
+        
+        const purchase = matches[0];
+
+        if (!purchase) {
+            return null;
+        }
+
+        return {
+            purchaseId: purchase._id,
+            buyerEmail: purchase.buyerEmail,
+        };
+        
     },
 });
 

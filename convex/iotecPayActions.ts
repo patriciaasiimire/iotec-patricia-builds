@@ -18,7 +18,8 @@ function createAccessToken(): string {
 }
 
 async function hashAccessToken(token: string): Promise<string> {
-    // then turns token created above into a one-way SHA-256 hash—the hash is what Convex stores.
+    // this turns token created above into a one-way SHA-256 hash
+    // the hash is what Convex stores.
     // The raw token is the reader’s access key.
     const digest = await crypto.subtle.digest(
         "SHA-256",
@@ -33,7 +34,8 @@ async function hashAccessToken(token: string): Promise<string> {
 export const testIotecAuthentication = internalAction({
     // internalAction means this is for backend testing,
     // not something your webpage can call.
-    // It asks for a token but returns only null—never the token itself.
+    // It asks for a token but returns only null
+    // never the token itself.
     args: {},
     returns: v.null(),
     handler: async () => {
@@ -131,7 +133,8 @@ export const startPurchaseCollectionTest = internalAction({
 });
 
 
-// This tells TypeScript the exact shape returned by getPurchaseForCollection and the three possible statuses the handler can return.
+// This tells TypeScript the exact shape returned by getPurchaseForCollection
+// and the three possible statuses the handler can return.
 type PurchaseStatus = "pending" | "succeeded" | "failed";
 type PurchaseForStatusCheck = {
     externalId: string;
