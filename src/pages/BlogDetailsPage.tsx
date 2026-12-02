@@ -57,10 +57,16 @@ export function BlogDetailsPage() {
   const requestBlogRestore = useAction(
     api.iotecPayActions.requestBlogRestore,
   );
-
+  
+  const redeemBlogRestore = useAction(
+    // This gives the page a typed function for calling the backend action.
+    api.iotecPayActions.redeemBlogRestore,
+  );
   // useAction gives the component a function that calls your public Convex action.
   // We use api... because the browser must not call internal functions.
-  // an effect to automatically restore the purchase ID when the page reloads
+
+
+  // this useEffect automatically restores the purchase ID when the page reloads
   useEffect((): (() => void) | void => {
     // useEffect runs after the page loads or the blog URL changes. It’s appropriate here because reading browser storage and calling Convex are side effects—not work to do while React is rendering.
     if (!blogId) return;
@@ -146,6 +152,130 @@ export function BlogDetailsPage() {
       cancelled = true;
     };
   }, [blogId, checkPurchaseStatus, getPurchasedBlogContent]);
+
+  // this useEffect processed the email link: It reads the link parameters, redeems the one-time token, saves the new browser token, requests the article, and removes the secret from the address bar.
+  useEffect((): (()=>void) | void => {
+//     How to explain this simply
+// Imagine the email link is a single-use ticket:
+
+// URLSearchParams reads the ticket number and purchase ID from the address bar.
+// redeemBlogRestore(...) asks Convex whether the ticket is real, belongs to a successful purchase, and hasn’t expired or been used.
+// If valid, Convex returns a new browser access token. The ticket itself is consumed.
+// The page saves the new token in localStorage and asks Convex for the article.
+// setPaidContent(...) gives React the paragraphs to display.
+// navigate(..., { replace: true }) removes the restore token from the address bar and replaces the history entry, so the secret is not left in the visible URL or browser history.
+// The cancelled flag avoids updating the page if the reader leaves while Convex is responding.
+// The explicit result type says: “Convex either returned the blog ID, purchase ID, and access token, or returned null because the link couldn’t be redeemed.”
+
+    const params = new URLSearchParams(search);
+    const restorePurchaseIdParam = params.get("restorePurchaseId");
+    const restoreTokenParam = params.get("restoreToken");
+    const hasRestoreParams = params.has("restorePurchaseId") || params.has("restoreToken");
+
+    if (!hasRestoreParams) return;
+
+    const cleanUrl = blogId
+      ? `/blog?id=${encodeURIComponent(blogId)}`
+      : "/blog";
+
+    if (!blogId || !restorePurchaseIdParam || !restoreTokenParam) {
+      setPurchaseMessage("This restore link is incomplete.");
+      navigate(cleanUrl, {replace:true});
+      return;
+    }
+
+    let cancelled = false;
+
+    const redeemLink = async (): Promise<void> => {
+      setIsCheckingPurchase(true);
+      setPurchaseMessage("Verifying your restore link...");
+
+      try {
+        const restorePurchaseId: Id<"blogPurchases"> = restorePurchaseIdParam as Id<"blogPurchases">;
+        const result: {
+          blogId: Id<"blogs">;
+          purchaseId: Id<"blogPurchases">;
+          accessToken: string;
+        } | null = await redeemBlogRestore({
+          purchaseId: restorePurchaseId,
+          restoreToken: restoreTokenParam,
+        });
+
+        if (cancelled) return;
+
+        if (result === null) {
+          setPurchaseMessage("This restore link is invalid, expired or already used. Request a new one.");
+          navigate(cleanUrl, {replace: true});
+          return;
+        }
+
+        setPurchaseId(result.purchaseId);
+        setAccessToken(result.accessToken);
+
+        let tokenSavedForReload = true;
+
+        try {
+          localStorage.setItem(`blog-purchase:${result.blogId}`, result.purchaseId);
+          localStorage.setItem(`blog-access:${result.blogId}`, result.accessToken);
+        } catch {
+          tokenSavedForReload = false;
+        }
+
+        const content: string[] | null = await getPurchasedBlogContent({
+          blogId: result.blogId,
+          purchaseId: result.purchaseId,
+          accessToken: result.accessToken,
+        });
+
+        if (cancelled) return;
+
+        if (content === null) {
+          setPurchaseMessage("The link was verified, but the article could not be loaded. Request a new one.");
+          navigate(
+            `/blog?id=${encodeURIComponent(result.blogId)}`,
+            {
+              replace: true,
+            }
+          );
+          return;
+        }
+
+        setPaidContent({
+          blogId: result.blogId,
+          paragraphs: content,
+        });
+
+        setPurchaseMessage(
+          tokenSavedForReload
+            ? "Email verified. Your article is restored on this device."
+            : "Article restored for now, but this browser could not save access for a reload.",
+        );
+
+        navigate(`/blog?id=${encodeURIComponent(result.blogId)}`, {
+          replace: true,
+        });
+      } catch (error) {
+        if (!cancelled) {
+          setPurchaseMessage(error instanceof Error
+            ? error.message
+            : "Could not verify the restore link. Try opening it again.",
+          );
+        }
+      } finally {
+        if (!cancelled) setIsCheckingPurchase(false);
+      }
+    };
+  
+
+    void redeemLink();
+
+    return ()=>{
+      cancelled=true;
+    };
+  
+  
+}, [blogId, search, navigate, redeemBlogRestore, getPurchasedBlogContent,]
+);
 
   const startBlogPurchase = useAction(api.iotecPayActions.startBlogPurchase);
 
