@@ -157,6 +157,45 @@ export const findSuccessfulPurchaseForRestore = internalQuery({
     },
 });
 
+// What this function below does
+// args describes what this backend function accepts. It needs the purchase ID, the hash of the link token, a hash for a new browser-access token, and timestamps. The tokens themselves are not stored here.
+// The first if is the lock on the door. It rejects missing purchases, unpaid purchases, mismatched tokens, and expired links.
+// The second if checks the shapes of the hashes and expiry. Each SHA-256 hash should be 64 hexadecimal characters.
+// ctx.db.patch(...) updates the purchase. It records that the email was verified and replaces the access-token hash with a fresh one. Setting the optional restore-token fields to undefined removes them, so the emailed link cannot be used again.
+// The return type is Id<"blogs"> | null. In plain language: “return the blog ID if the link was valid; otherwise return nothing.”
+// This function is internal, so a browser cannot call it directly.
+export const redeemBlogRestoreToken = internalMutation({
+    args: {
+        purchaseId: v.id("blogPurchases"),
+        restoreTokenHash: v.string(),
+        newAccessTokenHash: v.string(),
+        now: v.number(),
+        accessTokenExpiresAt: v.number(),
+    },
+    returns: v.union(v.null(), v.id("blogs")),
+    handler: async (ctx, args): Promise<Id<"blogs"> | null> => {
+        const purchase = await ctx.db.get(args.purchaseId);
+
+        if (!purchase || purchase.status !== "succeeded" || purchase.restoreTokenHash !== args.restoreTokenHash || purchase.restoreTokenExpiresAt === undefined || purchase.restoreTokenExpiresAt <= args.now) {
+            return null;
+        }
+
+        if (!/^[0-9a-f]{64}$/.test(args.restoreTokenHash) || !/^[0-9a-f]{64}$/.test(args.newAccessTokenHash)) {
+            return null;
+        }
+
+        await ctx.db.patch(args.purchaseId, {
+            emailVerifiedAt: args.now,
+            accessTokenHash: args.newAccessTokenHash,
+            accessTokenExpiresAt: args.accessTokenExpiresAt,
+            restoreTokenHash: undefined,
+            restoreTokenExpiresAt: undefined,
+        });
+
+        return purchase.blogId;
+    },
+});
+
 export const getPurchasedBlogContent = internalQuery({
     // This returns the text only if the purchase is for this blog, succeeded, and has the matching unexpired token hash. now comes from the action in the next step so the query stays deterministic.
     args: {
