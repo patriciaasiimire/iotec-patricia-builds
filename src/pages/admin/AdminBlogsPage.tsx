@@ -43,6 +43,9 @@ export function AdminBlogsPage() {
   // imageFile is the file selected on your computer.
   // imageStorageId will be the ID Convex gives us after it receives that file.
 
+  const [isManagingBlog, setIsManagingBlog] = useState(false);
+  const [blogActionError, setBlogActionError] = useState<string | null>(null);
+
   const [isSaving, setIsSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createdBlogId, setCreatedBlogId] = useState<Id<"blogs"> | null>(null);
@@ -55,6 +58,9 @@ export function AdminBlogsPage() {
   const [editingBlogId, setEditingBlogId] = useState<Id<"blogs"> | null>(null);
 
   // useMutation declarations:
+  const archiveSavedBlog = useMutation(api.blogs.archiveBlog);
+  const restoreSavedBlog = useMutation(api.blogs.restoreArchivedBlog);
+  const deleteSavedBlog = useMutation(api.blogs.deleteBlog);
   // get the upload function from Convex
   const generateUploadUrl = useMutation(api.blogs.generateBlogImageUploadUrl);
   // useMutation gives your page a function it can call.
@@ -106,6 +112,38 @@ export function AdminBlogsPage() {
 
     return matchesTitle && matchesCategory && matchesStatus;
   });
+
+  const manageBlog = async (
+//     Id<"blogs"> says this must be an actual Convex blog ID—not an arbitrary string.
+// "archive" | "restore" | "delete" is a union type: only those three action values are allowed.
+// try/catch/finally lets the UI show backend errors and always turn off its loading state.
+// window.confirm is the extra browser safeguard before permanent deletion. The backend’s purchase check is still the real protection.
+    id: Id<"blogs">,
+    title: string,
+    action: "archive" | "restore" | "delete",
+  ) => {
+    if (action === "delete" && !window.confirm(`Permanently delete "${title}"? This cannot be undone.`)) {
+      return;
+    }
+
+    setBlogActionError(null);
+    setIsManagingBlog(true);
+
+    try {
+      if (action === "archive") {
+        await archiveSavedBlog({id});
+      } else if (action === "restore") {
+        await restoreSavedBlog({id});
+      } else{
+        await deleteSavedBlog({id});
+      }
+    } catch (error) {
+      setBlogActionError(error instanceof Error ? error.message : "Could not update this blog.");
+    } finally {
+      setIsManagingBlog(false);
+    }
+  };
+
 
   // upload handler
   const handleUploadImage = async () => {
@@ -503,6 +541,12 @@ Convex changes the auth state and this form disappears. */}
               </div>
             )}
 
+            {blogActionError && (
+              <p role='alert' className="mb-4 text-sm text-red-700">
+                {blogActionError}
+              </p>
+            )}
+
             <div className="my-auto py-16">
               <section className="mt-10">
                 <h2 className="mb-4 text-xl font-semibold">
@@ -534,7 +578,8 @@ Convex changes the auth state and this form disappears. */}
                       if (
                         value === "all" ||
                         value === "draft" ||
-                        value === "published"
+                        value === "published" ||
+                        value === "archived"
                       ) {
                         setStatusFilter(value);
                       }
@@ -578,6 +623,10 @@ Two conversions are worth noticing:
 blog.content.join("\n\n") turns the saved paragraph array back into text with blank lines between paragraphs.
 String(blog.readTimeMinutes) converts a number into text because the form keeps number-input values as strings.
 We clear the image selection because we haven’t chosen a replacement image. We’ll teach the save logic to keep the current image unless you upload a new one. */}
+                            
+                            
+                            
+                            {/* void means the click handler starts the async operation without returning its Promise to the button. The mutation will update Convex, and your existing live useQuery should refresh the list automatically. */}
                             {blog.status !== "archived" && 
                               (<Button
                               type='button'
@@ -611,6 +660,42 @@ We clear the image selection because we haven’t chosen a replacement image. We
                             >
                               Edit
                             </Button>)}
+
+                            {blog.status === "archived" ? (
+                              <Button
+                              type='button'
+                              disabled={isManagingBlog}
+                              onClick={() =>
+                                void manageBlog(blog._id, blog.title, "restore")
+                              }
+                              >
+                                Restore
+                              </Button>
+                            ) : (
+                              <Button
+                              type='button'
+                              disabled={isManagingBlog}
+                              onClick={() =>
+                                void manageBlog(blog._id, blog.title, "archive")
+                              }
+                              >
+                                Archive
+                              </Button>
+                            )
+                          }
+
+                          <Button
+                          type='button'
+                          disabled={isManagingBlog}
+                          onClick={() =>
+                            void manageBlog(blog._id, blog.title, "delete")
+                          }
+                          >
+                            Delete
+                          </Button>
+
+
+
                           </div>
                         </div>
                       </article>

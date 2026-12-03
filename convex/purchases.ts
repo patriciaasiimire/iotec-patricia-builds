@@ -221,7 +221,8 @@ export const getPurchasedBlogContent = internalQuery({
 
         const blog = await ctx.db.get(args.blogId);
 
-        if (!blog || blog.status !== "published" || blog.isFree) {
+        if (!blog || (blog.status !== "published" && blog.status !== "archived") || blog.isFree) {
+            // This does not make archived articles public: the function only returns content after the earlier successful-purchase and valid-token checks.
             return null;
         }
 

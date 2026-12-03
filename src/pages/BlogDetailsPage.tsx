@@ -290,7 +290,7 @@ export function BlogDetailsPage() {
   // The query also checks the ID on Convex’s side.
 
   const handleStartPurchase = async (): Promise<void> => {
-    if (!blog || blog.isFree) return;
+    if (!blog || blog.status !== "published" || blog.isFree) return;
 
     if (!buyerEmail.trim() || !phoneNumber.trim()) {
       setPurchaseMessage("Enter your email and ITX test number.");
@@ -506,7 +506,7 @@ const handleRequestRestore = async (): Promise<void> => {
                       </p>
 
                       <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-                        <button type="button" aria-pressed={accessMode === "new"} onClick={() => setAccessMode("new")} className={`rounded-lg px-3 py-2 text-xs ${accessMode === "new" ? "bg-white shadow-sm" : "text-muted-foreground"
+                        <button type="button" aria-pressed={blog.status === "published" && accessMode === "new"} onClick={() => setAccessMode("new")} className={`rounded-lg px-3 py-2 text-xs ${blog.status === "published" && accessMode === "new" ? "bg-white shadow-sm" : "text-muted-foreground"
                           }`}>
                           New Access (Mobile Money)
                         </button>
@@ -518,7 +518,7 @@ const handleRequestRestore = async (): Promise<void> => {
 
                       </div>
 
-                      {accessMode === "new" ?
+                      { blog.status === "published" && accessMode === "new" ?
                         // left side of this ternary
                         (
                           <div className="mt-5 grid gap-4 sm:grid-cols-2">

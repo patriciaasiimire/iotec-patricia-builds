@@ -156,6 +156,10 @@ export const getPublishedById = query({
             _id: v.id("blogs"),
             title: v.string(),
             description: v.string(),
+            status: v.union(
+                v.literal("published"),
+                v.literal("archived"),
+            ),
             previewContent: v.string(),
             content: v.union(v.array(v.string()), v.null()),
             category: v.string(),
@@ -170,7 +174,8 @@ export const getPublishedById = query({
     handler: async (ctx, args) => {
         const blog = await ctx.db.get(args.id);
 
-        if (!blog || blog.status !== "published") {
+        if (!blog || (blog.status !== "published" && !(blog.status === "archived" && !blog.isFree))) {
+            // This allows the detail page to load for a paid archived blog, but not a draft or an archived free blog. The extra condition is deliberately nested: && means both conditions must be true; || means either condition is enough.
             return null;
         }
 
@@ -178,10 +183,11 @@ export const getPublishedById = query({
             _id: blog._id,
             title: blog.title,
             description: blog.description,
+            status: blog.status,
             previewContent: blog.isFree
                 ? ""
                 : (blog.content[0] ?? "").slice(0, 240),
-            content: blog.isFree ? blog.content : null,
+            content: blog.isFree && blog.status === "published" ? blog.content : null, // So even if a paid blog’s detail page is available, this public query still doesn’t return the paid article.
             category: blog.category,
             publishedAt: blog.publishedAt,
             coverImageUrl: await ctx.storage.getUrl(blog.coverImageId),
