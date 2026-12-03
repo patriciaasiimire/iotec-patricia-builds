@@ -11,17 +11,33 @@ export default defineSchema({
         description: v.string(),
         content: v.array(v.string()),
         category: v.string(),
-        status: v.union(v.literal("draft"), v.literal("published")),
+        status: v.union(
+            v.literal("draft"),
+            v.literal("published"),
+            v.literal("archived")
+        ),
+
+        // archivedFrom remembers whether the blog was a draft or published before archiving. It’s optional so existing blog records remain valid.
+        archivedFrom: v.optional(
+            v.union(
+                v.literal("draft"),
+                v.literal("published"),
+            ),
+        ),
         publishedAt: v.optional(v.number()),
         coverImageId: v.id("_storage"),
         readTimeMinutes: v.number(),
         priceAmount: v.number(),
         currency: v.string(),
         isFree: v.boolean(),
-    }).index("by_status_and_publishedAt", ["status", "publishedAt"]), users: defineTable({
-        isAdmin: v.optional(v.boolean()),
-        // v.optional means older user records can be missing this field. We’ll only treat isAdmin: true as admin.
-    }),
+    })
+        .index(
+            "by_status_and_publishedAt", ["status", "publishedAt"])
+        .index("by_coverImageId", ["coverImageId"]), // prevents deleting an image still used by another blog
+            users: defineTable({ isAdmin: v.optional(v.boolean()), //// v.optional means older user records can be missing this field. We’ll only treat isAdmin: true as admin.
+        }),
+    
+        
 
     blogPurchases: defineTable({
         userId: v.optional(v.id("users")), // This lets us keep the possibility of linking an account in the future, but doesn’t require readers to sign in now.
@@ -54,6 +70,7 @@ export default defineSchema({
             "blogId",
             "status",
         ])
+        .index("by_blogId", ["blogId"]) // lets Delete check efficiently whether any purchase row belongs to a blog.
 // userId and blogId record who is trying to buy which article.
 // externalId is a reference we generate for this purchase attempt.
 // providerTransactionId is Iotec Pay’s transaction ID. It’s optional because we won’t have it until Iotec accepts the collection request.

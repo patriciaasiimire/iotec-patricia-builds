@@ -50,7 +50,7 @@ export function AdminBlogsPage() {
 
   const [titleSearch, setTitleSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "published">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "published" | "archived">("all");
   // Each value remembers what the admin selected. "all" means “don’t narrow by this filter.”
   const [editingBlogId, setEditingBlogId] = useState<Id<"blogs"> | null>(null);
 
@@ -387,6 +387,7 @@ Convex changes the auth state and this form disappears. */}
                   className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2">
                   <option value="draft">Draft</option>
                   <option value="published">Published</option>
+                  <option value="archived">Archived</option>
                 </select>
 
                 <label className="mt-6 flex items-center gap-2 text-sm font-medium">
@@ -543,6 +544,7 @@ Convex changes the auth state and this form disappears. */}
                       <option value="all">All statuses</option>
                       <option value="draft">Draft</option>
                       <option value="published">Published</option>
+                      <option value="archived">Archived</option>
                     </select>
                   </label>
                 </div>
@@ -576,15 +578,25 @@ Two conversions are worth noticing:
 blog.content.join("\n\n") turns the saved paragraph array back into text with blank lines between paragraphs.
 String(blog.readTimeMinutes) converts a number into text because the form keeps number-input values as strings.
 We clear the image selection because we haven’t chosen a replacement image. We’ll teach the save logic to keep the current image unless you upload a new one. */}
-                            <Button
+                            {blog.status !== "archived" && 
+                              (<Button
                               type='button'
                               onClick={() => {
+                                const blogStatus = blog.status;
+                                if (blogStatus === "archived") return;
+                                // blog.status can be "draft", "published" or "archived",
+                                // but setStatus accepts only the first two.
+                                // The line if (blogStatus === "archived") return;
+                                // leaves the function whenever it's archived.
+                                // After that line, TypeScript knows blogStatus can only be
+                                // "draft" or "published", so setStatus(blogStatus) is allowed.
+
                                 setEditingBlogId(blog._id);
                                 setTitle(blog.title);
                                 setDescription(blog.description);
                                 setContentText(blog.content.join("\n\n"));
                                 setCategory(blog.category);
-                                setStatus(blog.status);
+                                setStatus(blogStatus);
                                 setIsFree(blog.isFree);
                                 setReadTimeText(String(blog.readTimeMinutes));
                                 setPriceText(String(blog.priceAmount));
@@ -594,10 +606,11 @@ We clear the image selection because we haven’t chosen a replacement image. We
                                 setCreateError(null);
                                 setCreatedBlogId(null);
                                 setIsFormOpen(true);
+                                
                               }}
                             >
                               Edit
-                            </Button>
+                            </Button>)}
                           </div>
                         </div>
                       </article>

@@ -95,6 +95,7 @@ export const listAdminBlogs = query({
             status: v.union(
                 v.literal("draft"),
                 v.literal("published"),
+                v.literal("archived"),
             ),
             publishedAt: v.optional(v.number()),
             coverImageId: v.id("_storage"),
@@ -199,7 +200,7 @@ export const createBlog = mutation({
         description: v.string(),
         content: v.array(v.string()),
         category: v.string(),
-        status: v.union(v.literal("draft"), v.literal("published")),
+        status: v.union(v.literal("draft"), v.literal("published"),),
         publishedAt: v.optional(v.number()),
         coverImageId: v.id("_storage"),
         readTimeMinutes: v.number(),
@@ -316,6 +317,116 @@ export const updateBlog = mutation({
             isFree: args.isFree,
         });
 
+        return null;
+    },
+});
+
+export const archiveBlog = mutation({
+    args: {
+        id: v.id("blogs"),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const userId = await getAuthUserId(ctx);
+        if (userId === null) {
+            throw new Error("Not signed in");            
+        }
+
+        const user = await ctx.db.get(userId);
+        if (!user || user.isAdmin !== true) {
+            throw new Error("Not authorized");            
+        }
+
+        const blog = await ctx.db.get(args.id);
+        if (!blog) {
+            throw new Error("Blog not found");            
+        }
+
+        if (blog.status === "archived") {
+            return null;
+        }
+
+        await ctx.db.patch(args.id, {
+            status: "archived",
+            archivedFrom: blog.status,
+        });
+
+        return null;
+    },
+});
+
+export const restoreArchivedBlog = mutation({
+    args: {
+        id: v.id("blogs"),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const userId = await getAuthUserId(ctx);
+        if (userId === null) {
+            throw new Error("Not signed in");            
+        }
+
+        const user = await ctx.db.get(userId);
+        if(!user || user.isAdmin !== true) {
+            throw new Error("Not authorized");            
+        }
+
+        const blog = await ctx.db.get(args.id);
+        if (!blog) {
+            throw new Error("Blog not found");            
+        }
+
+        if (blog.status !== "archived") {
+            throw new Error("This blog is not archived");            
+        }
+
+        await ctx.db.patch(args.id, {
+            status: blog.archivedFrom ?? "draft",
+            archivedFrom: undefined,
+        });
+
+        return null;
+    },
+});
+
+export const deleteBlog = mutation({
+    args: {
+        id: v.id("blogs"),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const userId = await getAuthUserId(ctx);
+        if(userId===null) {
+            throw new Error("Not signed in");            
+        }
+
+        const user = await ctx.db.get(userId);
+        if (!user || user.isAdmin !== true){
+            throw new Error("Not authorized");            
+        }
+
+        const blog = await ctx.db.get(args.id);
+        if (!blog){
+            throw new Error("Blog not found");            
+        }
+
+        const linkedPurchases = await ctx.db
+            .query("blogPurchases")
+            .withIndex("by_blogId", (q) => q.eq("blogId", args.id))
+            .take(1); // asks only whether a purchase exists
+        if (linkedPurchases.length > 0){
+            throw new Error("The blog has purchase records. Archive it instead.");            
+        }
+
+        const blogsUsingImage = await ctx.db
+            .query("blogs")
+            .withIndex("by_coverImageId", (q)=> q.eq("coverImageId", blog.coverImageId))
+            .take(2); // tell whether this is the only blog using the image; if there are two, we keep the shared file.
+        if (blogsUsingImage.length === 1){
+            await ctx.storage.delete(blog.coverImageId);
+        }
+
+        await ctx.db.delete(args.id);
         return null;
     },
 });
