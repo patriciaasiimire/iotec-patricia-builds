@@ -6,6 +6,7 @@ import { PasskeySignInForm } from '@/components/PasskeySignInForm';
 import { useState } from 'react';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { UsernamePasswordSignInForm } from '@/components/UsernamePasswordSignInForm';
+import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor';
 
 
 export function AdminBlogsPage() {
@@ -19,6 +20,8 @@ export function AdminBlogsPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [contentText, setContentText] = useState("");
+  const [richContentHtml, setRichContentHtml] = useState("<p></p>");
+  const [editorVersion, setEditorVersion] = useState(0);
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [isFree, setIsFree] = useState(true);
@@ -368,6 +371,7 @@ Convex changes the auth state and this form disappears. */}
               <Button
                 onClick={() =>{
                   setEditingBlogId(null); // Resetting editingBlogId to null is the key: it switches the form back to create mode.
+                  setEditorVersion((version) => version + 1);
                   setTitle("");
                   setDescription("");
                   setContentText("");
@@ -508,17 +512,16 @@ Convex changes the auth state and this form disappears. */}
                 <label htmlFor="blog-content" className="mb-2 mt-6 block text-sm font-medium">
                   Article content
                 </label>
-                <textarea id="blog-content" value={contentText} onChange={(event) => setContentText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" rows={10} placeholder='Write the article here. Leave a blank line between paragraphs.' />
-                {/* 
-                A <textarea> is like a bigger input for multiple lines.
-                value displays what React has remembered;
-                onChange updates that memory whenever you type.
-
-                We’re keeping the article as one text string for now.
-                Later, when we send it to Convex,
-                we’ll split it into paragraphs because the schema expects content to be an array of strings.
-                 */}
-
+                {/* The editor is a child component;
+                onChange is how it sends its latest content back up to the admin form. */}
+                <SimpleEditor
+                key={editorVersion} // The key makes React create a fresh editor when you start a different blog.
+                initialContent={richContentHtml}
+                onChange={(html, plainText) => {
+                  setRichContentHtml(html);
+                  setContentText(plainText);
+                }}
+                />
                 <Button
                   type='button'
                   onClick={handleSaveBlog}
@@ -646,6 +649,11 @@ We clear the image selection because we haven’t chosen a replacement image. We
                                 // "draft" or "published", so setStatus(blogStatus) is allowed.
 
                                 setEditingBlogId(blog._id);
+                                setRichContentHtml(
+                                  blog.content
+                                    .map((paragraph) => `<p>${paragraph}</p>`)
+                                    .join(""),
+                                );
                                 setTitle(blog.title);
                                 setDescription(blog.description);
                                 setContentText(blog.content.join("\n\n"));

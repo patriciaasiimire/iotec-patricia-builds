@@ -1,0 +1,96 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
+
+// Everything below lives under .simple-editor-wrapper, so nothing here can
+// change the rest of the site.
+.simple-editor-wrapper {
+  // Variables the editor's toolbar and search panel read
+  --tt-toolbar-height: 44px;
+  --tt-theme-text: var(--tt-gray-light-900);
+
+  // Size: fit the parent (the form card), scroll inside instead of growing forever
+  position: relative; // lets the search panel sit inside this box
+  width: 100%;
+  min-height: 20rem;
+  max-height: 32rem;
+  overflow: auto;
+  background-color: var(--tt-bg-color);
+
+  // Text
+  font-family: "Inter", sans-serif;
+  color: var(--tt-theme-text);
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-style: normal;
+
+  // Nested rules come after the plain declarations above
+  .dark & {
+    --tt-theme-text: var(--tt-gray-dark-900);
+  }
+
+  // Thin scrollbars, only inside the editor (the wrapper itself and everything in it)
+  &,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--tt-scrollbar-color) transparent;
+  }
+
+  &::-webkit-scrollbar,
+  & ::-webkit-scrollbar {
+    width: 0.25rem;
+  }
+
+  &::-webkit-scrollbar-thumb,
+  & ::-webkit-scrollbar-thumb {
+    background-color: var(--tt-scrollbar-color);
+    border-radius: 9999px;
+  }
+
+  &::-webkit-scrollbar-track,
+  & ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .tiptap.ProseMirror {
+    font-family: "DM Sans", sans-serif;
+  }
+}
+
+// Search-and-replace panel: pinned inside the wrapper, not the browser window.
+// It must be rendered INSIDE .simple-editor-wrapper in simple-editor.tsx.
+.simple-editor-search-and-replace {
+  position: absolute;
+  top: calc(var(--tt-toolbar-height) + 0.5rem);
+  right: 0.5rem;
+  z-index: 51;
+  max-height: calc(100% - var(--tt-toolbar-height) - 1rem);
+}
+
+.simple-editor-content {
+  max-width: 648px;
+  width: 100%;
+  margin: 0 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.simple-editor-content .tiptap.ProseMirror.simple-editor {
+  flex: 1;
+  // The template's 30vh bottom padding is for a full-page editor; it is far too
+  // much inside a form card.
+  padding: 1.5rem 1.5rem 3rem;
+}
+
+@media screen and (max-width: 480px) {
+  .simple-editor-search-and-replace {
+    top: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    max-height: calc(100% - 1rem);
+  }
+
+  .simple-editor-content .tiptap.ProseMirror.simple-editor {
+    padding: 1rem 1rem 2rem;
+  }
+}
