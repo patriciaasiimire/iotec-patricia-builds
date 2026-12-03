@@ -22,11 +22,6 @@
   font-weight: 400;
   font-style: normal;
 
-  // Nested rules come after the plain declarations above
-  .dark & {
-    --tt-theme-text: var(--tt-gray-dark-900);
-  }
-
   // Thin scrollbars, only inside the editor (the wrapper itself and everything in it)
   &,
   * {
