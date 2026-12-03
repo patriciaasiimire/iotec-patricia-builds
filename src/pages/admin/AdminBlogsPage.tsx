@@ -48,8 +48,12 @@ export function AdminBlogsPage() {
   const [createdBlogId, setCreatedBlogId] = useState<Id<"blogs"> | null>(null);
   // These remember whether a save is happening, any error, and the ID returned after a successful save.
 
-  // useMutation declarations:
+  const [titleSearch, setTitleSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [ statusFilter, setStatusFilter] = useState<"all" | "draft" | "published">("all");
+  // Each value remembers what the admin selected. "all" means “don’t narrow by this filter.”
 
+  // useMutation declarations:
   // get the upload function from Convex
   const generateUploadUrl = useMutation(api.blogs.generateBlogImageUploadUrl);
   // useMutation gives your page a function it can call.
@@ -80,6 +84,23 @@ export function AdminBlogsPage() {
     api.blogs.listAdminBlogs,
     currentUser?.isAdmin === true ? {} : "skip",
   );
+
+  // derive the category choices and filtered list:
+  // This filters the blogs already loaded from Convex; it does not edit or delete anything. toLowerCase() makes title search case-insensitive. Set removes duplicate categories, so each category appears once in its dropdown
+  const blogsForFiltering = adminBlogs ?? [];
+  const adminCategories = Array.from(new Set(blogsForFiltering.map((blog) => blog.category)),).sort();
+  const filteredAdminBlogs = blogsForFiltering.filter((blog) => {
+    const matchesTitle = blog.title
+      .toLowerCase()
+      .includes(titleSearch.trim().toLowerCase());
+
+    const matchesCategory =
+      categoryFilter === "all" || blog.category === categoryFilter;
+      const matchesStatus =
+      statusFilter === "all" || blog.status === statusFilter;
+    
+    return matchesTitle && matchesCategory && matchesStatus;
+  });
 
   // upload handler
   const handleUploadImage = async () => {
@@ -432,13 +453,54 @@ Convex changes the auth state and this form disappears. */}
           <h2 className="mb-4 text-xl font-semibold">
             Saved blogs
           </h2>
+          <div className="mb-6 grid gap-4 sm:grid-cols-3">
+            <label>
+              Search title
+              <input type="search" value={titleSearch} onChange={(event) => setTitleSearch(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder='Type part of a title' />
+            </label>
+
+            <label>
+              Category
+              <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+                <option value="all">All categories</option>
+                {adminCategories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Status
+              <select value={statusFilter} onChange={(event) => {
+                const value = event.target.value;
+
+                if (
+                  value === "all" ||
+                  value === "draft" ||
+                  value === "published"
+                ) {
+                  setStatusFilter(value);
+                }
+              }}
+              className='mt-1 w-full rounded-lg border px-3 py-2'
+              >
+                <option value="all">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+              </select>
+            </label>
+          </div>
           {adminBlogs === undefined ? (
             <p>Loading saved blogs...</p>
           ) : adminBlogs.length === 0 ? (
             <p>No blogs have been created yet.</p>
+          ) : filteredAdminBlogs.length === 0 ? (
+            <p>No blogs match these filters.</p>
           ) : (
             <div className="space-y-4">
-              {adminBlogs.map((blog) => (
+              {filteredAdminBlogs.map((blog) => (
                 <article key={blog._id} className="rounded-xl border p-4">
                   <div className="flex items-start gap-4">
                     {blog.coverImageUrl !== null && (
