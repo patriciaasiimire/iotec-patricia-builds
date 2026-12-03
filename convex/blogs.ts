@@ -6,6 +6,19 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 
 import { v } from "convex/values";
 
+const READING_SPEED_WORDS_PER_MINUTE = 200;
+
+const calculateReadTimeMinutes = (content: string[]) => {
+    const wordCount = content
+        .join(" ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .length;
+
+    return Math.max(1, Math.ceil(wordCount / READING_SPEED_WORDS_PER_MINUTE));
+};
+
 export const listPublished = query({
     args:{},
     returns: v.array(
@@ -63,7 +76,7 @@ export const listPublished = query({
                 category: blog.category,
                 publishedAt: blog.publishedAt,
                 coverImageUrl: await ctx.storage.getUrl(blog.coverImageId),
-                readTimeMinutes: blog.readTimeMinutes,
+                readTimeMinutes: calculateReadTimeMinutes(blog.content),
                 priceAmount: blog.priceAmount,
                 currency: blog.currency,
                 isFree: blog.isFree,
@@ -91,6 +104,7 @@ export const listAdminBlogs = query({
             title: v.string(),
             description: v.string(),
             content: v.array(v.string()),
+            richContentHtml: v.union(v.string(), v.null()),
             category: v.string(),
             status: v.union(
                 v.literal("draft"),
@@ -98,6 +112,7 @@ export const listAdminBlogs = query({
                 v.literal("archived"),
             ),
             publishedAt: v.optional(v.number()),
+            createdAt: v.number(),
             coverImageId: v.id("_storage"),
             coverImageUrl: v.union(
                 v.string(),
@@ -132,12 +147,14 @@ export const listAdminBlogs = query({
                 title: blog.title,
                 description: blog.description,
                 content: blog.content,
+                richContentHtml: blog.richContentHtml ?? null,
                 category: blog.category,
                 status: blog.status,
                 publishedAt: blog.publishedAt,
+                createdAt: blog._creationTime,
                 coverImageId: blog.coverImageId,
                 coverImageUrl: await ctx.storage.getUrl(blog.coverImageId),
-                readTimeMinutes: blog.readTimeMinutes,
+                readTimeMinutes: calculateReadTimeMinutes(blog.content),
                 priceAmount: blog.priceAmount,
                 currency: blog.currency,
                 isFree: blog.isFree,
@@ -162,6 +179,7 @@ export const getPublishedById = query({
             ),
             previewContent: v.string(),
             content: v.union(v.array(v.string()), v.null()),
+            richContentHtml: v.union(v.string(), v.null()),
             category: v.string(),
             publishedAt: v.optional(v.number()),
             coverImageUrl: v.union(v.string(), v.null()),
@@ -188,10 +206,14 @@ export const getPublishedById = query({
                 ? ""
                 : (blog.content[0] ?? "").slice(0, 240),
             content: blog.isFree && blog.status === "published" ? blog.content : null, // So even if a paid blog’s detail page is available, this public query still doesn’t return the paid article.
+            richContentHtml:
+                blog.isFree && blog.status === "published"
+                    ? blog.richContentHtml ?? null
+                    : null,
             category: blog.category,
             publishedAt: blog.publishedAt,
             coverImageUrl: await ctx.storage.getUrl(blog.coverImageId),
-            readTimeMinutes: blog.readTimeMinutes,
+            readTimeMinutes: calculateReadTimeMinutes(blog.content),
             priceAmount: blog.priceAmount,
             currency: blog.currency,
             isFree: blog.isFree,
@@ -205,11 +227,11 @@ export const createBlog = mutation({
         title: v.string(),
         description: v.string(),
         content: v.array(v.string()),
+        richContentHtml: v.string(),
         category: v.string(),
         status: v.union(v.literal("draft"), v.literal("published"),),
         publishedAt: v.optional(v.number()),
         coverImageId: v.id("_storage"),
-        readTimeMinutes: v.number(),
         priceAmount: v.number(),
         currency: v.string(),
         isFree: v.boolean(),
@@ -244,11 +266,12 @@ export const createBlog = mutation({
             title: args.title,
             description: args.description,
             content: args.content,
+            richContentHtml: args.richContentHtml,
             category: args.category,
             status: args.status,
             publishedAt: args.publishedAt,
             coverImageId: args.coverImageId,
-            readTimeMinutes: args.readTimeMinutes,
+            readTimeMinutes: calculateReadTimeMinutes(args.content),
             priceAmount: args.priceAmount,
             currency: args.currency,
             isFree: args.isFree,
@@ -272,6 +295,7 @@ export const updateBlog = mutation({
         title: v.string(),
         description: v.string(),
         content: v.array(v.string()),
+        richContentHtml: v.string(),
         category: v.string(),
         status: v.union(
             v.literal("draft"),
@@ -279,7 +303,6 @@ export const updateBlog = mutation({
         ),
         publishedAt: v.optional(v.number()),
         coverImageId: v.id("_storage"),
-        readTimeMinutes: v.number(),
         priceAmount: v.number(),
         currency: v.string(),
         isFree: v.boolean(),
@@ -313,11 +336,12 @@ export const updateBlog = mutation({
             title: args.title,
             description: args.description,
             content: args.content,
+            richContentHtml: args.richContentHtml,
             category: args.category,
             status: args.status,
             publishedAt: args.publishedAt,
             coverImageId: args.coverImageId,
-            readTimeMinutes: args.readTimeMinutes,
+            readTimeMinutes: calculateReadTimeMinutes(args.content),
             priceAmount: args.priceAmount,
             currency: args.currency,
             isFree: args.isFree,

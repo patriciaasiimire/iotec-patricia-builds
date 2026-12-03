@@ -22,37 +22,37 @@ export interface RouteConfig {
 export const ROUTES: readonly RouteConfig[] = [
   {
     path: PATHS.LANDING,
-    title: 'The MOTOFIX Report Report — Notes on Technology, Architecture & Culture',
+    title: 'The Pearl Compass — Your insider guide in the Pearl of Africa',
     layout: 'public',
     component: LandingPage,
   },
   {
     path: PATHS.BLOG_DETAILS,
-    title: 'Blog Details | The MOTOFIX Report Report',
+    title: 'Blog Details | The Pearl Compass',
     layout: 'public',
     component: BlogDetailsPage,
   },
   {
     path: PATHS.ADMIN,
-    title: 'Articles & Essays | Admin Dashboard — The MOTOFIX Report Report',
+    title: 'Articles & Essays | Admin Dashboard — The Pearl Compass',
     layout: 'admin',
     redirectTo: PATHS.ADMIN_BLOGS,
   },
   {
     path: PATHS.ADMIN_BLOGS,
-    title: 'Articles & Essays | Admin Dashboard — The MOTOFIX Report Report',
+    title: 'Articles & Essays | Admin Dashboard — The Pearl Compass',
     layout: 'admin',
     component: AdminBlogsPage,
   },
   {
     path: PATHS.ADMIN_TRANSACTIONS,
-    title: 'Transactions | Admin Dashboard — The MOTOFIX Report Report',
+    title: 'Transactions | Admin Dashboard — The Pearl Compass',
     layout: 'admin',
     component: AdminTransactionsPage,
   },
   {
     path: PATHS.ADMIN_USERS,
-    title: 'Users | Admin Dashboard — The MOTOFIX Report Report',
+    title: 'Users | Admin Dashboard — The Pearl Compass',
     layout: 'admin',
     component: AdminUsersPage,
   },

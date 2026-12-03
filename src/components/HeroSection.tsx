@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, Phone, X } from "lucide-react";
+import { Mail, MessageCircle, Phone } from "lucide-react";
 import { LinkedinIcon } from "./icons/LinkedinIcon";
 
 export function HeroSection() {
@@ -20,7 +20,7 @@ export function HeroSection() {
 
                     <div className="mt-4">
                         <h3 className="font-medium text-[17px]">Asiimire Patricia</h3>
-                        <p className="text-sm text-muted-foreground mt-0.5">Founder of The MOTOFIX Report</p>
+                        <p className="text-sm text-muted-foreground mt-0.5">Co-founder of The Pearl Compass</p>
                     </div>
                 </div>
 
@@ -29,21 +29,41 @@ export function HeroSection() {
                 <div className="pt-1">
                     <div className="flex items-center gap-3 mb-5">
                         <span className="text-[11px] font-medium tracking-[0.15em] text-muted-foreground uppercase">
-                            Authorial Focus
+                            About the publication
                         </span>
                         <div className="flex-1 max-w-20 h-px bg-border" />
                     </div>
 
-                    <h2 className="text-3xl md:text-4xl font-serif font-medium leading-snug mb-6">
-                        Writing at the intersection of <i>quiet computing</i>, spatial architecture, and enduring software.
+                    <h2 className="text-3xl md:text-4xl font-serif font-medium leading-snug mb-3">
+                        Welcome to The Pearl Compass
                     </h2>
 
-                    <p className="text-[#44403c] leading-relaxed mb-6">
-                        Over the last fifteen years, I have drafted distributed fault-tolerant topologies by day and examined the subtle erosion of cognitive silence by night. The MOTOFIX Report Report is an archival venue for unhurried prose—deliberate investigations into digital ergonomics, high-leverage simplicity, and technologies built to outlast market frenzy.
+                    <p className="mb-6 font-serif text-lg italic text-muted-foreground">
+                        Navigating Uganda’s paths, people, and possibilities.
                     </p>
 
-                    <p className="text-[#44403c] leading-relaxed mb-8">
-                        Every piece published here undergoes iterative revisions, typographic tuning, and empirical review. Supported solely through independent patronage and direct subscriber micro-patronage. No algorithms, no ad tracking, no performative urgency.
+                    <p className="mb-5 leading-relaxed text-[#44403c]">
+                        Whether you are touching down at Entebbe to close a deal, launching a new venture in Kampala, or setting out to explore the misty trails of Bwindi, navigating a new country takes more than a map. It takes context.
+                    </p>
+
+                    <p className="mb-6 leading-relaxed text-[#44403c]">
+                        <strong>The Pearl Compass</strong> is your insider guide to understanding Uganda—beyond the standard tourist brochures and surface-level business briefs. Written by <strong>Asiimire Patricia</strong> and <strong>Kahunde Audrey</strong>, this publication explores the true pulse of the Pearl of Africa: the practical paths to get things done, the pathos and human stories that shape our culture, and the hidden opportunities waiting to be discovered.
+                    </p>
+
+                    <h3 className="mb-3 font-serif text-xl font-medium text-foreground">
+                        What You’ll Find Here
+                    </h3>
+                    <ul className="mb-6 space-y-3 pl-5 leading-relaxed text-[#44403c] marker:text-primary">
+                        <li>
+                            <strong>The Free Dispatch:</strong> Curated stories, cultural etiquette, travel gems, and everyday observations to help you move through Uganda with confidence and respect.
+                        </li>
+                        <li>
+                            <strong>The Insider Tier (Paid):</strong> Deep-dive market insights, step-by-step relocation and business navigation guides, vetted local connections, and unfiltered commentary for investors, expats, and serious travelers.
+                        </li>
+                    </ul>
+
+                    <p className="leading-relaxed text-[#44403c]">
+                        Uganda is a country of warmth, hustle, and nuance. Join Patricia and Audrey as we chart the terrain—one story, one street, and one insight at a time.
                     </p>
 
                     {/* Contact info */}
@@ -75,10 +95,6 @@ export function HeroSection() {
                             <a href="https://www.linkedin.com/in/patricia-asiimire-38b936236/" className="flex items-center gap-2.5 hover:text-[#1c1917] transition-colors" >
                                 <LinkedinIcon aria-hidden="true" className="size-3.5" />
                                 <span>LinkedIn</span>
-                            </a>
-                            <a href="#" className="flex items-center gap-2.5 hover:text-[#1c1917] transition-colors" >
-                                <X aria-hidden="true" className="size-3.5" />
-                                <span>@motofixug</span>
                             </a>
                         </div>
                     </div>

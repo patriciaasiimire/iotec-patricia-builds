@@ -26,12 +26,13 @@ export function UsernamePasswordSignInForm(){
     const pending = signInPending || signUpPending;
 
     return (
-        <section>
-            <h2>
+        <section className="rounded-2xl border border-[#e8e6e0] bg-white p-6 shadow-sm sm:p-8">
+            <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
                 {mode === "signIn" ? "Sign in with password" : "Create a password account."}
             </h2>
 
             <form
+            className="mt-6 space-y-4"
             onSubmit={async (event) => {
                 event.preventDefault();
                 setError(null);
@@ -114,33 +115,51 @@ export function UsernamePasswordSignInForm(){
                 }
             }}
             >
-                <label htmlFor="password-login-username">Username</label>
-                <input
-                id="password-login-username"
-                name="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                autoComplete="username"
-                required
-                disabled={pending}
-                 />
+                <div className="space-y-2">
+                    <label htmlFor="password-login-username" className="text-sm font-medium text-foreground">
+                        Username
+                    </label>
+                    <input
+                        id="password-login-username"
+                        name="username"
+                        value={username}
+                        onChange={(event) => setUsername(event.target.value)}
+                        autoComplete="username"
+                        required
+                        disabled={pending}
+                        className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                </div>
 
-                <label htmlFor="password-login-password">Password</label>
-                <input
-                id="password-login-password"
-                type="password"
-                name="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={mode === "signUp" ? "new-password" : "current-password"}
-                minLength={mode === "signUp" ? DEFAULT_MIN_PASSWORD_LENGTH : undefined}
-                required
-                disabled={pending}
-                 />
+                <div className="space-y-2">
+                    <label htmlFor="password-login-password" className="text-sm font-medium text-foreground">
+                        Password
+                    </label>
+                    <input
+                        id="password-login-password"
+                        type="password"
+                        name="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete={mode === "signUp" ? "new-password" : "current-password"}
+                        minLength={mode === "signUp" ? DEFAULT_MIN_PASSWORD_LENGTH : undefined}
+                        required
+                        disabled={pending}
+                        className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                </div>
 
-                 {error !== null && <p role="alert">{error}</p> }
+                 {error !== null && (
+                    <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+                        {error}
+                    </p>
+                 )}
 
-                 <button type="submit" disabled={pending}>
+                 <button
+                    type="submit"
+                    disabled={pending}
+                    className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                 >
                     {pending
                         ? "Please wait..."
                         : mode === "signIn"
@@ -154,7 +173,7 @@ export function UsernamePasswordSignInForm(){
             <button type="button" disabled={pending} onClick={() => {
                 setMode(mode === "signIn" ? "signUp" : "signIn");
                 setError(null);
-            }}>
+            }} className="mt-4 w-full rounded-lg border border-[#e8e6e0] px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60">
                 {mode === "signIn" ? "Create a password account" : "Already have an account? Sign in"}
 
             </button>

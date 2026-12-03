@@ -15,17 +15,14 @@ export function Footer() {
               aria-hidden="true"
               className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary font-serif text-xs font-semibold tracking-wider text-secondary-foreground"
             >
-              TR
+              TPC
             </span>
             <div>
               <p className="font-serif text-base leading-tight font-medium tracking-tight text-foreground">
-                The MOTOFIX Report Report
-                <sup className="ml-0.5 font-sans text-[8px] font-normal tracking-normal text-muted-foreground">
-                  TM
-                </sup>
+                The Pearl Compass
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Archival explorations in technology, architectural restraint, and culture.
+                Your insider guide in the Pearl of Africa.
               </p>
             </div>
           </div>
@@ -44,7 +41,7 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col gap-2 border-t border-border py-4 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; 2026 The MOTOFIX Report Report. All rights reserved.</p>
+          <p>&copy; 2026 The Pearl Compass. All rights reserved.</p>
           <p>Kampala &middot; Uganda</p>
         </div>
       </div>

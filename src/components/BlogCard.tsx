@@ -1,5 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
+import { Clock3 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
+import { PATHS } from "../navigation/paths";
 
 export type BlogCardData =
     FunctionReturnType<typeof api.blogs.listPublished>[number];
@@ -18,42 +20,88 @@ function BlogCard({ blog, onRead }: BlogCardProps) {
     const dateLabel =
         publishedAt === undefined
             ? "Date not set"
-            : new Date(publishedAt).toLocaleDateString();
+            : new Date(publishedAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+            });
     const priceLabel = isFree
             ? "Free"
-            : `${currency} ${priceAmount.toLocaleString()}`;
+            : `Paid · ${currency} ${priceAmount.toLocaleString()}`;
     const readTimeLabel = `${readTimeMinutes} min read`;
+    const articleUrl = `${PATHS.BLOG_DETAILS}?id=${encodeURIComponent(blog._id)}`;
 
     return (
-        <article className="bg-white rounded-xl overflow-hidden border border-[#e8e6e0] hover:shadow-md transition-shadow">
-            {/* image */}
-            <div className="aspect-[4/3] overflow-hidden">
-                {coverImageUrl ? (
-                    <img src={coverImageUrl} alt={title} className="w-full h-full object-cover" />
-                ) : (
-                    <div className="w-full h-full bg-[#f6f5f1]" aria-label="Image unavailable" />
-                )}
-            </div>
+        <a
+            href={articleUrl}
+            aria-label={`Read ${title}`}
+            onClick={(event) => {
+                if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                ) {
+                    return;
+                }
 
-            {/* content */}
-            <div className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-medium text-[#78716c] uppercase tracking-wide">{category}</span>
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded ${
-                        isFree? "bg-green-50 text-green-700" : "bg-[#f6f5f1] text-[#44403c]"
-                    }` } >{priceLabel}</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-[#78716c] mb-3">
-                    <span>{dateLabel}</span>
-                    <span>.</span>
-                    <span>{readTimeLabel}</span>
+                event.preventDefault();
+                onRead(blog);
+            }}
+            className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
+            <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md">
+                <div className="aspect-[4/3] overflow-hidden bg-muted">
+                    {coverImageUrl ? (
+                        <img
+                            src={coverImageUrl}
+                            alt=""
+                            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                    ) : (
+                        <div className="size-full" aria-hidden="true" />
+                    )}
                 </div>
 
-                <h3 className="text-lg font-medium leading snug mb-2">{title}</h3>
-                <p className="text-sm text-[#57534e] leading-relaxed mb-4 line-clamp-2">{description}</p>
-                <button type="button" onClick={() => onRead(blog)} className="text-sm font-medium text-[#1c1917] hover:underline inline-flex items-center gap-1">Read <span>→</span></button>
-            </div>
-        </article>
+                <div className="flex flex-1 flex-col p-3">
+                    <div className="mb-2 flex min-h-6 items-center justify-between gap-2">
+                        <span className="line-clamp-1 rounded-full bg-secondary px-2.5 py-1 text-[10px] font-medium text-secondary-foreground">
+                            {category}
+                        </span>
+                        <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+                                isFree
+                                    ? "bg-emerald-50 px-2 text-[10px] text-emerald-700"
+                                    : "bg-amber-50 px-2 text-[10px] text-amber-700"
+                            }`}
+                        >
+                            {priceLabel}
+                        </span>
+                    </div>
+
+                    <div className="mb-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <Clock3 aria-hidden="true" className="size-3" />
+                        <span>{dateLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{readTimeLabel}</span>
+                    </div>
+
+                    <h3 className="mb-2 line-clamp-2 min-h-[2.75rem] font-serif text-base font-semibold leading-snug text-foreground">
+                        {title}
+                    </h3>
+                    <p className="line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-muted-foreground">
+                        {description}
+                    </p>
+                </div>
+
+                <div className="border-t border-border px-3 py-2.5">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground transition-colors group-hover:text-primary">
+                        Read <span aria-hidden="true">→</span>
+                    </span>
+                </div>
+            </article>
+        </a>
     );
 }
 

@@ -13,17 +13,14 @@ export function Header() {
             aria-hidden="true"
             className="flex size-8 shrink-0 items-center justify-center rounded bg-primary font-serif text-xs font-semibold tracking-wider text-primary-foreground transition-opacity group-hover:opacity-90"
           >
-            MR
+            TPC
           </span>
           <span className="flex flex-col">
             <span className="font-serif text-[15px] leading-tight font-medium tracking-tight text-foreground">
-              The MOTOFIX Report
-              <sup className="ml-0.5 font-sans text-[8px] font-normal tracking-normal text-muted-foreground">
-                TM
-              </sup>
+              The Pearl Compass
             </span>
             <span className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
-              Notes on Technology, Architecture &amp; Culture
+              Your insider guide in the Pearl of Africa.
             </span>
           </span>
         </Link>

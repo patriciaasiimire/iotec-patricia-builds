@@ -12,13 +12,21 @@ export function AdminSidebar() {
         <div className="px-5 pt-6 pb-5">
           <Link
             to={PATHS.LANDING}
-            className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
+            className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
           >
-            <span className="block font-serif text-[17px] leading-snug font-medium tracking-tight text-sidebar-foreground">
-              The MOTOFIX Report Report
+            <span
+              aria-hidden="true"
+              className="flex size-9 shrink-0 items-center justify-center rounded bg-primary font-serif text-[10px] font-semibold tracking-wider text-primary-foreground"
+            >
+              TPC
             </span>
-            <span className="mt-0.5 block text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
-              Admin Dashboard
+            <span className="min-w-0">
+              <span className="block font-serif text-[16px] leading-snug font-medium tracking-tight text-sidebar-foreground">
+                The Pearl Compass
+              </span>
+              <span className="mt-0.5 block text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                Admin Dashboard
+              </span>
             </span>
           </Link>
         </div>
@@ -75,7 +83,7 @@ export function AdminSidebar() {
                 Admin
               </p>
               <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                editor@thetechreport.journal
+                Publication account
               </p>
             </div>
           </div>

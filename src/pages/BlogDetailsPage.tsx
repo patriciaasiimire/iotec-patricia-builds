@@ -9,6 +9,29 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from '../navigation/RouterContext';
 import { PATHS } from '../navigation/paths';
+import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor';
+
+function ArticleBody({
+  richContentHtml,
+  paragraphs,
+}: {
+  richContentHtml: string | null;
+  paragraphs: string[];
+}) {
+  if (richContentHtml !== null) {
+    return <SimpleEditor key={richContentHtml} initialContent={richContentHtml} editable={false} />;
+  }
+
+  return (
+    <div className="space-y-5">
+      {paragraphs.map((paragraph, index) => (
+        <p key={index} className="leading-relaxed text-foreground">
+          {paragraph}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export function BlogDetailsPage() {
   const navigate = useNavigate();
@@ -31,6 +54,7 @@ export function BlogDetailsPage() {
   const [paidContent, setPaidContent] = useState<{
     blogId: Id<"blogs">,
     paragraphs: string[],
+    richContentHtml: string | null,
   } | null>(null); // paidContent also remembers which blog it belongs to, so switching to another blog won’t display the previous article.
 
   // accessMode remembers which tab the reader selected.
@@ -115,7 +139,7 @@ export function BlogDetailsPage() {
           return;
         }
 
-        const content: string[] | null = await getPurchasedBlogContent({
+        const content = await getPurchasedBlogContent({
           blogId: restoredBlogId,
           purchaseId: restoredPurchaseId,
           accessToken: savedAccessToken,
@@ -131,7 +155,8 @@ export function BlogDetailsPage() {
         // It puts returned paragraphs in paidContent. Your existing render condition then displays those paragraphs instead of the paywall.
         setPaidContent({
           blogId: restoredBlogId,
-          paragraphs: content,
+          paragraphs: content.content,
+          richContentHtml: content.richContentHtml,
         });
         setPurchaseMessage("Payment confirmed. The full article is unlocked.");
       } catch (error) {
@@ -221,7 +246,7 @@ export function BlogDetailsPage() {
           tokenSavedForReload = false;
         }
 
-        const content: string[] | null = await getPurchasedBlogContent({
+        const content = await getPurchasedBlogContent({
           blogId: result.blogId,
           purchaseId: result.purchaseId,
           accessToken: result.accessToken,
@@ -242,7 +267,8 @@ export function BlogDetailsPage() {
 
         setPaidContent({
           blogId: result.blogId,
-          paragraphs: content,
+          paragraphs: content.content,
+          richContentHtml: content.richContentHtml,
         });
 
         setPurchaseMessage(
@@ -389,7 +415,7 @@ const handleRequestRestore = async (): Promise<void> => {
           return;
         }
 
-        const content: string[] | null = await getPurchasedBlogContent({
+        const content = await getPurchasedBlogContent({
           blogId: blog._id,
           purchaseId,
           accessToken,
@@ -402,7 +428,8 @@ const handleRequestRestore = async (): Promise<void> => {
 
         setPaidContent({
           blogId: blog._id,
-          paragraphs: content
+          paragraphs: content.content,
+          richContentHtml: content.richContentHtml,
         });
         setPurchaseMessage("Payment confirmed. The full article is unlocked.");
       } else if (status === "failed") {
@@ -458,20 +485,17 @@ const handleRequestRestore = async (): Promise<void> => {
               {blog.readTimeMinutes} min read
             </p>
             <p className="mt-6 text-muted-foreground">{blog.description}</p>
-            <div className="mt-8 space-y-5">
+            <div className="mt-8">
               {blog.isFree ?
-                (
-                  blog.content?.map((paragraph, index) => (
-                    <p key={index} className="leading-relaxed text-foreground">
-                      {paragraph}
-                    </p>
-                  ))
-                ) : paidContent !== null && paidContent.blogId === blog._id ? (
-                  paidContent.paragraphs.map((paragraph: string, index: number) => (
-                    <p key={index} className="leading-relaxed text-foreground">
-                      {paragraph}
-                    </p>
-                  ))
+                <ArticleBody
+                  richContentHtml={blog.richContentHtml}
+                  paragraphs={blog.content ?? []}
+                />
+                : paidContent !== null && paidContent.blogId === blog._id ? (
+                  <ArticleBody
+                    richContentHtml={paidContent.richContentHtml}
+                    paragraphs={paidContent.paragraphs}
+                  />
                 ) : (<>
                   {/* teaser only if it isnt empty */}
                   {blog.previewContent && (

@@ -435,6 +435,11 @@ export const redeemBlogRestore = action({
 // ctx.runMutation(...) asks the private function to atomically verify and consume the one-time link. The explicit Id<"blogs"> | null type means the result will be a blog ID if valid, otherwise null.
 // The final return sends the new access token to the browser only on success. The page can store it and use the existing content-access action.
 
+type PurchasedBlogContent = {
+    content: string[];
+    richContentHtml: string | null;
+} | null;
+
 export const getPurchasedBlogContent = action({
     // The browser sends the raw token,
     // but this action hashes it before asking the private query to check it.
@@ -446,15 +451,19 @@ export const getPurchasedBlogContent = action({
     },
     returns: v.union(
         v.null(),
-        v.array(v.string())),
-    handler: async (ctx, args): Promise<string[] | null> => {
+        v.object({
+            content: v.array(v.string()),
+            richContentHtml: v.union(v.string(), v.null()),
+        }),
+    ),
+    handler: async (ctx, args): Promise<PurchasedBlogContent> => {
         if (!/^[0-9a-f]{64}$/.test(args.accessToken)) {
             return null;
         }
 
         const accessTokenHash = await hashAccessToken(args.accessToken);
 
-        const content: string[] | null = await ctx.runQuery(
+        const content: PurchasedBlogContent = await ctx.runQuery(
             internal.purchases.getPurchasedBlogContent,
             {
                 blogId: args.blogId,

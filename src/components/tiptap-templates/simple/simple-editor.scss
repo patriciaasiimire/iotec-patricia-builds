@@ -77,6 +77,25 @@
   padding: 1.5rem 1.5rem 3rem;
 }
 
+.simple-editor-readonly {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+}
+
+.simple-editor-readonly .simple-editor-content {
+  max-width: none;
+  height: auto;
+  flex: initial;
+}
+
+.simple-editor-readonly .simple-editor-content .tiptap.ProseMirror.simple-editor {
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+}
+
 @media screen and (max-width: 480px) {
   .simple-editor-search-and-replace {
     top: 0.5rem;

@@ -9,17 +9,14 @@ export function AdminFooter() {
             aria-hidden="true"
             className="flex size-8 shrink-0 items-center justify-center rounded bg-primary font-serif text-xs font-semibold tracking-wider text-primary-foreground"
           >
-            TR
+            TPC
           </span>
           <div>
             <p className="font-serif text-[15px] leading-tight font-semibold tracking-tight text-foreground">
-              The MOTOFIX Report Report
-              <sup className="ml-0.5 font-sans text-[8px] font-normal tracking-normal text-muted-foreground">
-                TM
-              </sup>
+              The Pearl Compass
             </p>
             <p className="mt-0.5 max-w-xs text-[11px] leading-snug text-muted-foreground">
-              Archival explorations in technology, architectural restraint, and culture.
+              Your insider guide in the Pearl of Africa.
             </p>
           </div>
         </div>
@@ -33,7 +30,7 @@ export function AdminFooter() {
         </div>
 
         <p className="max-w-50 text-[11px] leading-snug text-muted-foreground">
-          &copy; 2026 The MOTOFIX Report Report. All rights reserved.
+          &copy; 2026 The Pearl Compass. All rights reserved.
         </p>
       </div>
     </footer>

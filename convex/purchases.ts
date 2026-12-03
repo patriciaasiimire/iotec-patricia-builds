@@ -204,7 +204,13 @@ export const getPurchasedBlogContent = internalQuery({
         accessTokenHash: v.string(),
         now: v.number(),
     },
-    returns: v.union(v.null(), v.array(v.string())),
+    returns: v.union(
+        v.null(),
+        v.object({
+            content: v.array(v.string()),
+            richContentHtml: v.union(v.string(), v.null()),
+        }),
+    ),
     handler: async (ctx, args) => {
         const purchase = await ctx.db.get(args.purchaseId);
 
@@ -226,7 +232,10 @@ export const getPurchasedBlogContent = internalQuery({
             return null;
         }
 
-        return blog.content;
+        return {
+            content: blog.content,
+            richContentHtml: blog.richContentHtml ?? null,
+        };
     },
 });
 

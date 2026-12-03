@@ -10,6 +10,7 @@ export default defineSchema({
         title: v.string(),
         description: v.string(),
         content: v.array(v.string()),
+        richContentHtml: v.optional(v.string()),
         category: v.string(),
         status: v.union(
             v.literal("draft"),

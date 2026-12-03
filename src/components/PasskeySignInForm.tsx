@@ -9,7 +9,15 @@ export function PasskeySignInForm() {
     const [error, setError] = useState<string | null>(null);
 
     return (
-        <form 
+        <section className="rounded-2xl border border-[#e8e6e0] bg-white p-6 shadow-sm sm:p-8">
+            <h2 className="font-serif text-xl font-medium tracking-tight text-foreground">
+                Sign in with a passkey
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Use the username connected to your registered device passkey.
+            </p>
+        <form
+            className="mt-6 space-y-4"
             onSubmit={async (event) => {
                 event.preventDefault();
                 setError(null);
@@ -65,26 +73,40 @@ export function PasskeySignInForm() {
             
             }}
         >
-            <label htmlFor="username">Username</label>
+            <div className="space-y-2">
+            <label htmlFor="passkey-username" className="text-sm font-medium text-foreground">Username</label>
             <input
                 type="text"
-                id="username"
+                id="passkey-username"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 autoComplete="username webauthn"
                 required
                 disabled={pending}
+                className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
             />
+            </div>
 
-            {error !== null && <p role="alert">{error}</p> }
+            {error !== null && (
+                <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+                    {error}
+                </p>
+            )}
             {autofill.lastError !== null && (
-                <p role="alert">{autofill.lastError.error}</p>
+                <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+                    {autofill.lastError.error}
+                </p>
             )}
 
-            <button type="submit" disabled={pending}>
+            <button
+                type="submit"
+                disabled={pending}
+                className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
                 {pending ? "Waiting for your passkey..." : "Continue with a passkey"}
             </button>
             </form>
+        </section>
     );
 }
 

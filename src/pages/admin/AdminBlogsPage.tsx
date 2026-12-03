@@ -1,4 +1,14 @@
-import { Plus } from 'lucide-react'
+import {
+  Archive,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  FileText,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -7,9 +17,32 @@ import { useState } from 'react';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { UsernamePasswordSignInForm } from '@/components/UsernamePasswordSignInForm';
 import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor';
+import { useNavigate } from '@/navigation/RouterContext';
+import { PATHS } from '@/navigation/paths';
 
+
+const escapeHtml = (text: string) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const paragraphsToHtml = (paragraphs: string[]) =>
+  paragraphs
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\r?\n/g, "<br>")}</p>`)
+    .join("");
+
+const READING_SPEED_WORDS_PER_MINUTE = 200;
+
+const estimateReadTimeMinutes = (plainText: string) => {
+  const wordCount = plainText.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(wordCount / READING_SPEED_WORDS_PER_MINUTE));
+};
 
 export function AdminBlogsPage() {
+  const navigate = useNavigate();
 
   // useState declarations:
 
@@ -29,7 +62,6 @@ export function AdminBlogsPage() {
   // status may only be "draft" or "published". It starts as "draft".
   // The free/paid setting is a boolean, so it starts as true.
 
-  const [readTimeText, setReadTimeText] = useState("1");
   const [priceText, setPriceText] = useState("0");
   const [currency, setCurrency] = useState("UGX");
   // We’re storing the number inputs as text for now.
@@ -57,8 +89,12 @@ export function AdminBlogsPage() {
   const [titleSearch, setTitleSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "published" | "archived">("all");
+  const [accessFilter, setAccessFilter] = useState<"all" | "free" | "paid">("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   // Each value remembers what the admin selected. "all" means “don’t narrow by this filter.”
   const [editingBlogId, setEditingBlogId] = useState<Id<"blogs"> | null>(null);
+  const readTimeMinutes = estimateReadTimeMinutes(contentText);
 
   // useMutation declarations:
   const archiveSavedBlog = useMutation(api.blogs.archiveBlog);
@@ -112,9 +148,21 @@ export function AdminBlogsPage() {
       categoryFilter === "all" || blog.category === categoryFilter;
     const matchesStatus =
       statusFilter === "all" || blog.status === statusFilter;
+    const matchesAccess =
+      accessFilter === "all" ||
+      (accessFilter === "free" ? blog.isFree : !blog.isFree);
 
-    return matchesTitle && matchesCategory && matchesStatus;
+    return matchesTitle && matchesCategory && matchesStatus && matchesAccess;
   });
+  const pageCount = Math.max(1, Math.ceil(filteredAdminBlogs.length / pageSize));
+  const safePage = Math.min(currentPage, pageCount);
+  const visibleAdminBlogs = filteredAdminBlogs.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize,
+  );
+  const publishedCount = blogsForFiltering.filter((blog) => blog.status === "published").length;
+  const draftCount = blogsForFiltering.filter((blog) => blog.status === "draft").length;
+  const archivedCount = blogsForFiltering.filter((blog) => blog.status === "archived").length;
 
   const manageBlog = async (
 //     Id<"blogs"> says this must be an actual Convex blog ID—not an arbitrary string.
@@ -226,12 +274,6 @@ export function AdminBlogsPage() {
       return;
     }
 
-    const readTimeMinutes = Number(readTimeText);
-    if (!Number.isInteger(readTimeMinutes) || readTimeMinutes < 1) {
-      setCreateError("Reading time must be a whole number above zero.")
-      return;
-    }
-
     const priceAmount = isFree ? 0 : Number(priceText);
     if (!isFree && (!Number.isFinite(priceAmount) || priceAmount <= 0)) {
       setCreateError("A paid blog needs a price above zero.")
@@ -245,7 +287,7 @@ export function AdminBlogsPage() {
 
     // content validation
     const content = contentText
-      .split(/\n\s*\n/)
+      .split(/\n+/)
       .map((paragraph) => paragraph.trim())
       .filter((paragraph) => paragraph.length > 0);
 
@@ -269,11 +311,11 @@ export function AdminBlogsPage() {
         title: title.trim(),
         description: description.trim(),
         content,
+        richContentHtml,
         category: category.trim(),
         status,
         ...(publishedAt === undefined ? {} : {publishedAt}),
         coverImageId: coverImageIdToSave,
-        readTimeMinutes,
         priceAmount, currency: currency.trim(),
         isFree,
       };
@@ -311,28 +353,64 @@ export function AdminBlogsPage() {
   return (
     <>
       <AuthLoading>
-        <p>Checking sign-in...</p>
+        <div className="mx-auto my-auto w-full max-w-md rounded-2xl border border-[#e8e6e0] bg-white p-8 text-center shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            The Pearl Compass
+          </p>
+          <p className="mt-3 font-serif text-xl">Checking your sign-in…</p>
+        </div>
       </AuthLoading>
 
       {/* Unauthenticated means Convex has confirmed there’s no signed-in session,
 so that’s where the sign-in form belongs. When sign-in succeeds,
 Convex changes the auth state and this form disappears. */}
       <Unauthenticated>
-        <UsernamePasswordSignInForm />
-        <p>Or continue with your passkey:</p>
-        <PasskeySignInForm />
+        <div className="mx-auto my-auto w-full max-w-5xl py-8">
+          <div className="mb-8 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              The Pearl Compass · Editor access
+            </p>
+            <h1 className="mt-3 font-serif text-3xl tracking-tight text-foreground sm:text-4xl">
+              Welcome back
+            </h1>
+            <p className="mt-3 leading-relaxed text-muted-foreground">
+              Sign in to manage stories, publishing, and reader access.
+            </p>
+          </div>
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <UsernamePasswordSignInForm />
+            <PasskeySignInForm />
+          </div>
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            Authorized editors only. Your sign-in is protected by The Pearl Compass.
+          </p>
+        </div>
       </Unauthenticated>
 
       <Authenticated>
         {currentUser === undefined ? (
           <p>Checking admin access...</p>
         ) : currentUser?.isAdmin ? (
-          <div className="flex flex-1 flex-col">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground">
-                Articles &amp; Essays
-              </h1>
-              <form
+          <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-10 sm:px-6 lg:px-8">
+            <header className="flex flex-col gap-5 border-b border-[#e8e6e0] pb-7 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Editorial workspace
+                </p>
+                <h1 className="mt-2 font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+                  Articles &amp; Essays
+                </h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Create, publish, and manage your writing.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <details className="relative">
+                  <summary className="cursor-pointer list-none rounded-lg border border-[#e8e6e0] px-3 py-2 text-sm font-medium hover:bg-stone-50">
+                    Transfer admin
+                  </summary>
+                  <form
+                    className="absolute right-0 z-30 mt-2 w-[min(90vw,24rem)] rounded-xl border border-[#e8e6e0] bg-white p-4 shadow-xl"
                 onSubmit={async (event) => {
                   event.preventDefault();
                   setTransferError(null);
@@ -350,35 +428,40 @@ Convex changes the auth state and this form disappears. */}
                   }
                 }}
               >
-                <label htmlFor="new-admin-username">New admin account username</label>
+                <label htmlFor="new-admin-username" className="text-sm font-medium">
+                  New admin account username
+                </label>
                 <input
                   id='new-admin-username'
                   value={newAdminUsername}
                   onChange={(event) => setNewAdminUsername(event.target.value)}
                   required
                   disabled={isTransferring}
+                  className="mt-2 w-full rounded-lg border px-3 py-2 text-sm"
                 />
 
                 <Button
                   type='submit'
                   disabled={isTransferring || newAdminUsername.trim() === ""}
+                  className="mt-3 w-full"
                 >
                   {isTransferring ? "Transferring access..." : "Transfer admin access"}
                 </Button>
 
-                {transferError !== null && <p role='alert'>{transferError}</p>}
-              </form>
-              <Button
+                {transferError !== null && <p role='alert' className="mt-2 text-sm text-red-700">{transferError}</p>}
+                  </form>
+                </details>
+                <Button
                 onClick={() =>{
                   setEditingBlogId(null); // Resetting editingBlogId to null is the key: it switches the form back to create mode.
                   setEditorVersion((version) => version + 1);
                   setTitle("");
                   setDescription("");
                   setContentText("");
+                  setRichContentHtml("<p></p>");
                   setCategory("");
                   setStatus("draft");
                   setIsFree(true);
-                  setReadTimeText("1");
                   setPriceText("0");
                   setCurrency("ITX");
                   setImageFile(null);
@@ -388,18 +471,22 @@ Convex changes the auth state and this form disappears. */}
                   setIsFormOpen(true);
                 }}
                 type="button"
-                className="self-start px-4 py-2 text-xs font-medium shadow-2xs sm:self-auto"
+                className="px-4 py-2 text-sm font-medium shadow-sm"
               >
-                <Plus aria-hidden="true" className="size-3.5" />
+                <Plus aria-hidden="true" className="size-4" />
                 <span>Create New Blog</span>
               </Button>
-            </div>
+              </div>
+            </header>
 
             {isFormOpen && (
-              <div className="mt-8 rounded-xl border border-[#e8e6e0] bg-white p-6">
-                <h2 className="mb-4 text-xl font-semibold">
+              <div className="mt-8 max-w-4xl rounded-2xl border border-[#e8e6e0] bg-white p-5 shadow-sm sm:p-8">
+                <h2 className="font-serif text-2xl font-medium">
                   {editingBlogId === null ? "Create a blog" : "Edit blog"}
                 </h2>
+                <p className="mb-6 mt-1 text-sm text-muted-foreground">
+                  Shape the article, choose its access, and add an image for the listing.
+                </p>
                 {/* Title input */}
                 <label htmlFor="blog-title" className="mb-2 block text-sm font-medium">
                   Blog title
@@ -434,7 +521,6 @@ Convex changes the auth state and this form disappears. */}
                   className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2">
                   <option value="draft">Draft</option>
                   <option value="published">Published</option>
-                  <option value="archived">Archived</option>
                 </select>
 
                 <label className="mt-6 flex items-center gap-2 text-sm font-medium">
@@ -442,11 +528,15 @@ Convex changes the auth state and this form disappears. */}
                   This blog is free
                 </label>
 
-                {/* reading time and price. */}
-                <label htmlFor="blog-read-time" className="mb-2 mt-6 block text-sm font-medium">
-                  Reading time in minutes
-                </label>
-                <input id='blog-read-time' type='number' min='1' step='1' value={readTimeText} onChange={(event) => setReadTimeText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
+                <div className="mt-6 rounded-lg border border-border bg-muted/40 p-3">
+                  <p className="text-sm font-medium">Estimated reading time</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {readTimeMinutes} min read
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Automatically estimated from article text at about 200 words per minute.
+                  </p>
+                </div>
 
                 {!isFree && (
                   // {!isFree && (...)} means “show the price and currency inputs only when the free checkbox is not checked.”
@@ -461,7 +551,7 @@ Convex changes the auth state and this form disappears. */}
                     <label htmlFor="blog-currency" className="mb-2 mt-6 block text-sm font-medium">
                       Currency
                     </label>
-                    <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border-[e8e6e0] px-3 py-2" />
+                    <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
                   </>
                 )}
 
@@ -475,7 +565,7 @@ Convex changes the auth state and this form disappears. */}
                   Cover image
                 </label>
                 {blogBeingEdited?.coverImageUrl && imageFile === null && (
-                  <img src={blogBeingEdited.coverImageUrl} alt={`Current cover for ${blogBeingEdited.title}`} className="mt-3 h-32 rounded-md-object-cover" />
+                  <img src={blogBeingEdited.coverImageUrl} alt={`Current cover for ${blogBeingEdited.title}`} className="mt-3 h-32 rounded-md object-cover" />
                 )}
                 <input id='blog-cover-image' type="file" accept='image/*' className='cursor-pointer text-sm text-[#57534e] file:mr-4 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#1c1917] file:px-4 file:py-2 file:font-medium file:text-white hover:file:bg-[#292524]'
                   onChange={(event) => {
@@ -555,44 +645,97 @@ Convex changes the auth state and this form disappears. */}
               </p>
             )}
 
-            <div className="my-auto py-16">
-              <section className="mt-10">
-                <h2 className="mb-4 text-xl font-semibold">
-                  Saved blogs
-                </h2>
-                <div className="mb-6 grid gap-4 sm:grid-cols-3">
-                  <label>
+            <section className="mt-12 space-y-6">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight">Blog dashboard</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Review, organize, and update your articles.
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                {[
+                  { label: "Published", count: publishedCount, Icon: FileText, color: "text-emerald-700" },
+                  { label: "Drafts", count: draftCount, Icon: Pencil, color: "text-amber-700" },
+                  { label: "Archived", count: archivedCount, Icon: Archive, color: "text-slate-600" },
+                ].map(({ label, count, Icon, color }) => (
+                  <div key={label} className="rounded-xl border border-[#e8e6e0] bg-white p-5 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">{label}</p>
+                      <Icon aria-hidden="true" className={`size-5 ${color}`} />
+                    </div>
+                    <p className="mt-3 text-3xl font-semibold">{adminBlogs === undefined ? "—" : count}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-[#e8e6e0] bg-white p-5 shadow-sm">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <label className="text-sm font-medium">
                     Search title
-                    <input type="search" value={titleSearch} onChange={(event) => setTitleSearch(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder='Type part of a title' />
+                    <input
+                      type="search"
+                      value={titleSearch}
+                      onChange={(event) => {
+                        setTitleSearch(event.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="mt-1 w-full rounded-lg border px-3 py-2 font-normal"
+                      placeholder="Search articles"
+                    />
                   </label>
 
-                  <label>
+                  <label className="text-sm font-medium">
                     Category
-                    <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+                    <select
+                      value={categoryFilter}
+                      onChange={(event) => {
+                        setCategoryFilter(event.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="mt-1 w-full rounded-lg border px-3 py-2 font-normal"
+                    >
                       <option value="all">All categories</option>
-                      {adminCategories.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
+                      {adminCategories.map((item) => <option key={item} value={item}>{item}</option>)}
                     </select>
                   </label>
 
-                  <label>
-                    Status
-                    <select value={statusFilter} onChange={(event) => {
-                      const value = event.target.value;
+                  <label className="text-sm font-medium">
+                    Access
+                    <select
+                      value={accessFilter}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (value === "all" || value === "free" || value === "paid") {
+                          setAccessFilter(value);
+                          setCurrentPage(1);
+                        }
+                      }}
+                      className="mt-1 w-full rounded-lg border px-3 py-2 font-normal"
+                    >
+                      <option value="all">All access types</option>
+                      <option value="free">Free</option>
+                      <option value="paid">Paid</option>
+                    </select>
+                  </label>
 
-                      if (
-                        value === "all" ||
-                        value === "draft" ||
-                        value === "published" ||
-                        value === "archived"
-                      ) {
-                        setStatusFilter(value);
-                      }
-                    }}
-                      className='mt-1 w-full rounded-lg border px-3 py-2'
+                  <label className="text-sm font-medium">
+                    Status
+                    <select
+                      value={statusFilter}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (
+                          value === "all" ||
+                          value === "draft" ||
+                          value === "published" ||
+                          value === "archived"
+                        ) {
+                          setStatusFilter(value);
+                          setCurrentPage(1);
+                        }
+                      }}
+                      className="mt-1 w-full rounded-lg border px-3 py-2 font-normal"
                     >
                       <option value="all">All statuses</option>
                       <option value="draft">Draft</option>
@@ -601,123 +744,194 @@ Convex changes the auth state and this form disappears. */}
                     </select>
                   </label>
                 </div>
-                {adminBlogs === undefined ? (
-                  <p>Loading saved blogs...</p>
-                ) : adminBlogs.length === 0 ? (
-                  <p>No blogs have been created yet.</p>
-                ) : filteredAdminBlogs.length === 0 ? (
-                  <p>No blogs match these filters.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {filteredAdminBlogs.map((blog) => (
-                      <article key={blog._id} className="rounded-xl border p-4">
-                        <div className="flex items-start gap-4">
-                          {blog.coverImageUrl !== null && (
-                            <img src={blog.coverImageUrl} alt="" className="h-20 w-28 rounded-md object-cover" />
-                          )}
 
-                          <div>
-                            <h3 className="font-medium">{blog.title}</h3>
-                            <p className="text-sm text-muted-foreground">
-                              {blog.category} . {blog.status}
-                            </p>
-                            <p className="mt-1 text-sm">{blog.description}</p>
+                <div className="mt-5 overflow-x-auto rounded-lg border">
+                  {adminBlogs === undefined ? (
+                    <p className="p-6 text-sm text-muted-foreground">Loading saved blogs...</p>
+                  ) : adminBlogs.length === 0 ? (
+                    <p className="p-6 text-sm text-muted-foreground">No blogs have been created yet.</p>
+                  ) : filteredAdminBlogs.length === 0 ? (
+                    <p className="p-6 text-sm text-muted-foreground">No blogs match these filters.</p>
+                  ) : (
+                    <table className="w-full min-w-[850px] text-left text-sm">
+                      <thead className="bg-stone-50 text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th scope="col" className="px-4 py-3">Date</th>
+                          <th scope="col" className="px-4 py-3">Blog</th>
+                          <th scope="col" className="px-4 py-3">Category</th>
+                          <th scope="col" className="px-4 py-3">Access</th>
+                          <th scope="col" className="px-4 py-3">Status</th>
+                          <th scope="col" className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {visibleAdminBlogs.map((blog) => (
+                          <tr key={blog._id} className="align-middle">
+                            <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                              {new Date(blog.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="max-w-sm px-4 py-4">
+                              <div className="flex items-center gap-3">
+                                {blog.coverImageUrl && (
+                                  <img
+                                    src={blog.coverImageUrl}
+                                    alt=""
+                                    className="size-12 shrink-0 rounded-md object-cover"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium text-foreground">{blog.title}</p>
+                                  <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                                    {blog.description}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4">{blog.category}</td>
+                            <td className="px-4 py-4">
+                              <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium">
+                                {blog.isFree ? "Free" : `${blog.currency} ${blog.priceAmount.toLocaleString()}`}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4">
+                              <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                                blog.status === "published"
+                                  ? "bg-emerald-50 text-emerald-800"
+                                  : blog.status === "draft"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-slate-100 text-slate-700"
+                              }`}>
+                                {blog.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex justify-end gap-1">
+                                {(blog.status === "published" || !blog.isFree) && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="size-8 p-0"
+                                    aria-label={`View ${blog.title}`}
+                                    title="View article"
+                                    onClick={() => navigate(`${PATHS.BLOG_DETAILS}?id=${encodeURIComponent(blog._id)}`)}
+                                  >
+                                    <Eye aria-hidden="true" className="size-4" />
+                                  </Button>
+                                )}
+                                {blog.status !== "archived" && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="size-8 p-0"
+                                    aria-label={`Edit ${blog.title}`}
+                                    title="Edit article"
+                                    onClick={() => {
+                                      if (blog.status === "archived") return;
+                                      setEditingBlogId(blog._id);
+                                      setEditorVersion((version) => version + 1);
+                                      setRichContentHtml(blog.richContentHtml ?? paragraphsToHtml(blog.content));
+                                      setTitle(blog.title);
+                                      setDescription(blog.description);
+                                      setContentText(blog.content.join("\n"));
+                                      setCategory(blog.category);
+                                      setStatus(blog.status);
+                                      setIsFree(blog.isFree);
+                                      setPriceText(String(blog.priceAmount));
+                                      setCurrency(blog.currency);
+                                      setImageFile(null);
+                                      setImageStorageId(null);
+                                      setCreateError(null);
+                                      setCreatedBlogId(null);
+                                      setIsFormOpen(true);
+                                      window.scrollTo({ top: 0, behavior: "smooth" });
+                                    }}
+                                  >
+                                    <Pencil aria-hidden="true" className="size-4" />
+                                  </Button>
+                                )}
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="size-8 p-0"
+                                  disabled={isManagingBlog}
+                                  aria-label={`${blog.status === "archived" ? "Restore" : "Archive"} ${blog.title}`}
+                                  title={blog.status === "archived" ? "Restore article" : "Archive article"}
+                                  onClick={() => void manageBlog(
+                                    blog._id,
+                                    blog.title,
+                                    blog.status === "archived" ? "restore" : "archive",
+                                  )}
+                                >
+                                  {blog.status === "archived"
+                                    ? <RotateCcw aria-hidden="true" className="size-4" />
+                                    : <Archive aria-hidden="true" className="size-4" />}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="size-8 p-0 text-red-700 hover:text-red-800"
+                                  disabled={isManagingBlog}
+                                  aria-label={`Delete ${blog.title}`}
+                                  title="Delete article"
+                                  onClick={() => void manageBlog(blog._id, blog.title, "delete")}
+                                >
+                                  <Trash2 aria-hidden="true" className="size-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
 
-                            {/* What’s happening when you click it?
-The button copies the chosen blog’s data into React state—the same state your form inputs already display. For example, setTitle(blog.title) fills the title input.
-
-Two conversions are worth noticing:
-
-blog.content.join("\n\n") turns the saved paragraph array back into text with blank lines between paragraphs.
-String(blog.readTimeMinutes) converts a number into text because the form keeps number-input values as strings.
-We clear the image selection because we haven’t chosen a replacement image. We’ll teach the save logic to keep the current image unless you upload a new one. */}
-                            
-                            
-                            
-                            {/* void means the click handler starts the async operation without returning its Promise to the button. The mutation will update Convex, and your existing live useQuery should refresh the list automatically. */}
-                            {blog.status !== "archived" && 
-                              (<Button
-                              type='button'
-                              onClick={() => {
-                                const blogStatus = blog.status;
-                                if (blogStatus === "archived") return;
-                                // blog.status can be "draft", "published" or "archived",
-                                // but setStatus accepts only the first two.
-                                // The line if (blogStatus === "archived") return;
-                                // leaves the function whenever it's archived.
-                                // After that line, TypeScript knows blogStatus can only be
-                                // "draft" or "published", so setStatus(blogStatus) is allowed.
-
-                                setEditingBlogId(blog._id);
-                                setRichContentHtml(
-                                  blog.content
-                                    .map((paragraph) => `<p>${paragraph}</p>`)
-                                    .join(""),
-                                );
-                                setTitle(blog.title);
-                                setDescription(blog.description);
-                                setContentText(blog.content.join("\n\n"));
-                                setCategory(blog.category);
-                                setStatus(blogStatus);
-                                setIsFree(blog.isFree);
-                                setReadTimeText(String(blog.readTimeMinutes));
-                                setPriceText(String(blog.priceAmount));
-                                setCurrency(blog.currency);
-                                setImageFile(null);
-                                setImageStorageId(null);
-                                setCreateError(null);
-                                setCreatedBlogId(null);
-                                setIsFormOpen(true);
-                                
-                              }}
-                            >
-                              Edit
-                            </Button>)}
-
-                            {blog.status === "archived" ? (
-                              <Button
-                              type='button'
-                              disabled={isManagingBlog}
-                              onClick={() =>
-                                void manageBlog(blog._id, blog.title, "restore")
-                              }
-                              >
-                                Restore
-                              </Button>
-                            ) : (
-                              <Button
-                              type='button'
-                              disabled={isManagingBlog}
-                              onClick={() =>
-                                void manageBlog(blog._id, blog.title, "archive")
-                              }
-                              >
-                                Archive
-                              </Button>
-                            )
-                          }
-
-                          <Button
-                          type='button'
-                          disabled={isManagingBlog}
-                          onClick={() =>
-                            void manageBlog(blog._id, blog.title, "delete")
-                          }
-                          >
-                            Delete
-                          </Button>
-
-
-
-                          </div>
-                        </div>
-                      </article>
-                    ))}
+                {filteredAdminBlogs.length > 0 && (
+                  <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredAdminBlogs.length)} of {filteredAdminBlogs.length}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="blogs-page-size" className="text-sm text-muted-foreground">Rows</label>
+                      <select
+                        id="blogs-page-size"
+                        value={pageSize}
+                        onChange={(event) => {
+                          setPageSize(Number(event.target.value));
+                          setCurrentPage(1);
+                        }}
+                        className="rounded-md border px-2 py-1.5 text-sm"
+                      >
+                        <option value={5}>5</option>
+                        <option value={10}>10</option>
+                        <option value={20}>20</option>
+                      </select>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Previous page"
+                        disabled={safePage === 1}
+                        onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                      >
+                        <ChevronLeft aria-hidden="true" className="size-4" />
+                      </Button>
+                      <span className="min-w-16 text-center text-sm">Page {safePage} of {pageCount}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Next page"
+                        disabled={safePage === pageCount}
+                        onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
+                      >
+                        <ChevronRight aria-hidden="true" className="size-4" />
+                      </Button>
+                    </div>
                   </div>
-                )
-                }
-              </section>
-            </div>
+                )}
+              </div>
+            </section>
           </div>
         ) : (
           <p>You're signed in, but this account isn’t an admin.</p>
