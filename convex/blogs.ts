@@ -251,6 +251,75 @@ export const createBlog = mutation({
     },
 });
 
+export const updateBlog = mutation({
+//     What each part means
+// id: v.id("blogs") tells Convex which existing blog to update. The ID is what prevents this from creating a second blog.
+// The other validators describe the editable fields. Convex checks them on the server; it doesn’t rely only on the form.
+// The sign-in and admin checks repeat the same security rule as createBlog. Hiding an Edit button in the browser would not protect the mutation itself.
+// ctx.db.get(args.id) confirms that the blog still exists before editing.
+// publishedAt is optional because a draft doesn’t need a publication date. For a draft, passing undefined removes the old published date.
+// ctx.db.patch(...) changes the listed fields on that existing record. It does not make a new record or change the blog ID.
+// returns: v.null() means the mutation returns no blog data; its job is to save the changes.
+    args: {
+        id: v.id("blogs"),
+        title: v.string(),
+        description: v.string(),
+        content: v.array(v.string()),
+        category: v.string(),
+        status: v.union(
+            v.literal("draft"),
+            v.literal("published")
+        ),
+        publishedAt: v.optional(v.number()),
+        coverImageId: v.id("_storage"),
+        readTimeMinutes: v.number(),
+        priceAmount: v.number(),
+        currency: v.string(),
+        isFree: v.boolean(),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const userId = await getAuthUserId(ctx);
+        if (userId === null) {
+            throw new Error("Not signed in");            
+        }
+
+        const user = await ctx.db.get(userId);
+        if (!user || user.isAdmin !== true) {
+            throw new Error("Not authorized");            
+        }
+
+        const blog = await ctx.db.get(args.id);
+        if (!blog) {
+            throw new Error("Blog not found");            
+        }
+
+        if (args.status === "published" && args.publishedAt === undefined) {
+            throw new Error("Published blogs need a publication date");            
+        }
+
+        if (args.isFree && args.priceAmount !== 0) {
+            throw new Error("Free blogs must have a zero price");            
+        }
+
+        await ctx.db.patch(args.id, {
+            title: args.title,
+            description: args.description,
+            content: args.content,
+            category: args.category,
+            status: args.status,
+            publishedAt: args.publishedAt,
+            coverImageId: args.coverImageId,
+            readTimeMinutes: args.readTimeMinutes,
+            priceAmount: args.priceAmount,
+            currency: args.currency,
+            isFree: args.isFree,
+        });
+
+        return null;
+    },
+});
+
 // blog schema requires coverImageId,
 // so the form needs to upload the image to Convex Storage
 // and get its ID before it can call createBlog

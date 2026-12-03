@@ -361,12 +361,12 @@ Convex changes the auth state and this form disappears. */}
                 <label htmlFor="blog-price" className="mb-2 mt-6 block text-sm font-medium">
                   Price amount
                 </label>
-                <input id='blog-price' type='number' min='1' step='1' value={priceText} onChange={(event) => setPriceText(event.target.value)} className="w-full rounded-lg border border- px-3 py-2" />
+                <input id='blog-price' type='number' min='1' step='1' value={priceText} onChange={(event) => setPriceText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
 
                 <label htmlFor="blog-currency" className="mb-2 mt-6 block text-sm font-medium">
                   Currency
                 </label>
-                <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border- px-3 py-2" />
+                <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border-[e8e6e0] px-3 py-2" />
                 </>
               )}
 
