@@ -506,10 +506,10 @@ const handleRequestRestore = async (): Promise<void> => {
                       </p>
 
                       <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-                        <button type="button" aria-pressed={blog.status === "published" && accessMode === "new"} onClick={() => setAccessMode("new")} className={`rounded-lg px-3 py-2 text-xs ${blog.status === "published" && accessMode === "new" ? "bg-white shadow-sm" : "text-muted-foreground"
+                        {blog.status === "published" && (<button type="button" aria-pressed={blog.status === "published" && accessMode === "new"} onClick={() => setAccessMode("new")} className={`rounded-lg px-3 py-2 text-xs ${blog.status === "published" && accessMode === "new" ? "bg-white shadow-sm" : "text-muted-foreground"
                           }`}>
                           New Access (Mobile Money)
-                        </button>
+                        </button>)}
 
                         <button type="button" aria-pressed={accessMode === "restore"} onClick={() => setAccessMode("restore")} className={`rounded-lg px-3 py-2 text-xs ${accessMode === "restore" ? "bg-white shadow-sm" : "text-muted-foreground"
                           }`}>
