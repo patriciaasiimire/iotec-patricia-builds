@@ -138,7 +138,12 @@ export function AdminBlogsPage() {
         await deleteSavedBlog({id});
       }
     } catch (error) {
-      setBlogActionError(error instanceof Error ? error.message : "Could not update this blog.");
+      const message = error instanceof Error ? error.message : "";
+      setBlogActionError(
+        message.includes("The blog has purchase records.")
+          ? "This blog has purchase history, so it can't be permanently deleted. Archive it instead."
+          : message || "Could not update this blog.",
+      );
     } finally {
       setIsManagingBlog(false);
     }
