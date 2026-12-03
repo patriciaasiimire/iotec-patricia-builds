@@ -50,7 +50,7 @@ export function AdminBlogsPage() {
 
   const [titleSearch, setTitleSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [ statusFilter, setStatusFilter] = useState<"all" | "draft" | "published">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "published">("all");
   // Each value remembers what the admin selected. "all" means “don’t narrow by this filter.”
   const [editingBlogId, setEditingBlogId] = useState<Id<"blogs"> | null>(null);
 
@@ -101,9 +101,9 @@ export function AdminBlogsPage() {
 
     const matchesCategory =
       categoryFilter === "all" || blog.category === categoryFilter;
-      const matchesStatus =
+    const matchesStatus =
       statusFilter === "all" || blog.status === statusFilter;
-    
+
     return matchesTitle && matchesCategory && matchesStatus;
   });
 
@@ -111,23 +111,23 @@ export function AdminBlogsPage() {
   const handleUploadImage = async () => {
     setUploadError(null);
 
-    if (!imageFile){
+    if (!imageFile) {
       setUploadError("Choose an image first.")
-    return;
+      return;
     }
-      
+
     if (!imageFile.type.startsWith("image/")) {
       setUploadError("Choose an image file.");
-    return;
+      return;
     }
-      
+
     setIsUploading(true);
 
     try {
       const uploadUrl = await generateUploadUrl({});
       const response = await fetch(uploadUrl, {
         method: "POST",
-        headers: {"Content-type": imageFile.type},
+        headers: { "Content-type": imageFile.type },
         body: imageFile,
       });
 
@@ -162,7 +162,7 @@ export function AdminBlogsPage() {
   };
 
   // save action: It checks the form values, turns them into the types your Convex mutation expects, and asks Convex to create the blog.
-  const handleCreateBlog = async () => {
+  const handleSaveBlog = async () => {
     setCreateError(null);
     setCreatedBlogId(null);
 
@@ -171,8 +171,12 @@ export function AdminBlogsPage() {
       return;
     }
 
-    if (!imageStorageId) {
-      setCreateError("Upload a cover image first.")
+    const coverImageIdToSave =
+      imageStorageId ??
+      (imageFile === null ? blogBeingEdited?.coverImageId ?? null : null);
+
+    if (coverImageIdToSave === null) {
+      setCreateError("Upload the selected cover image before saving.");
       return;
     }
 
@@ -193,233 +197,274 @@ export function AdminBlogsPage() {
       return;
     }
 
+    // content validation
     const content = contentText
       .split(/\n\s*\n/)
       .map((paragraph) => paragraph.trim())
       .filter((paragraph) => paragraph.length > 0);
 
-      if (content.length === 0) {
-        setCreateError("Write at least one paragraph.");
-        return;
-      }
+    if (content.length === 0) {
+      setCreateError("Write at least one paragraph.");
+      return;
+    }
 
-      setIsSaving(true);
+    const publishedAt =
+      status === "published"
+        ? blogBeingEdited?.status === "published"
+          ? blogBeingEdited.publishedAt ?? Date.now()
+          : Date.now()
+        : undefined;
+    // An already-published blog keeps its original date. A draft being published gets today’s date. A blog being changed back to draft has no publication date.
 
-      try {
-        const newBlogId = await saveBlog({
-          title: title.trim(),
-          description: description.trim(),
-          content,
-          category: category.trim(),
-          status,
-          ...(status === "published" ? {publishedAt: Date.now()} : {}),
-          coverImageId: imageStorageId,
-          readTimeMinutes,
-          priceAmount,
-          currency: currency.trim(),
-          isFree,
-        });
+    setIsSaving(true);
 
+    try {
+      const blogValues = {
+        title: title.trim(),
+        description: description.trim(),
+        content,
+        category: category.trim(),
+        status,
+        ...(publishedAt === undefined ? {} : {publishedAt}),
+        coverImageId: coverImageIdToSave,
+        readTimeMinutes,
+        priceAmount, currency: currency.trim(),
+        isFree,
+      };
+
+      if (editingBlogId === null) {
+        const newBlogId = await saveBlog(blogValues);
         setCreatedBlogId(newBlogId);
-      } catch (error) {
-        console.error("Creating blog failed:", error);
-        setCreateError(
-          error instanceof Error ? error.message : "Could not create the blog."
-        );
-      } finally {
-        setIsSaving(false);
+      } else {
+        await updateSavedBlog({
+          id: editingBlogId,
+          ...blogValues,
+        });
+        setCreatedBlogId(editingBlogId);
       }
-// The checks make sure the required information is present.
-// Number(...) converts the number fields from input text to numbers.
-// The split(...).map(...).filter(...) turns paragraphs separated by blank lines into the string array your schema expects.
-// Date.now() supplies a publication timestamp only when the status is "published".
-// saveBlog(...) sends the prepared information—including the uploaded image ID—to Convex.
-// try/catch shows an error if saving fails; finally always turns off the saving indicator.
-// This form-side checking helps the author, but it’s not the security boundary. The Convex mutation still needs its own validation because someone could call it without using this form
+
+    } catch (error) {
+      console.error("Creating blog failed:", error);
+      setCreateError(
+        error instanceof Error ? error.message : "Could not create the blog."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+    // The checks make sure the required information is present.
+    // Number(...) converts the number fields from input text to numbers.
+    // The split(...).map(...).filter(...) turns paragraphs separated by blank lines into the string array your schema expects.
+    // Date.now() supplies a publication timestamp only when the status is "published".
+    // saveBlog(...) sends the prepared information—including the uploaded image ID—to Convex.
+    // try/catch shows an error if saving fails; finally always turns off the saving indicator.
+    // This form-side checking helps the author, but it’s not the security boundary. The Convex mutation still needs its own validation because someone could call it without using this form
+
+    
   };
 
   return (
     <>
-    <AuthLoading>
-      <p>Checking sign-in...</p>
-    </AuthLoading>
+      <AuthLoading>
+        <p>Checking sign-in...</p>
+      </AuthLoading>
 
-{/* Unauthenticated means Convex has confirmed there’s no signed-in session,
+      {/* Unauthenticated means Convex has confirmed there’s no signed-in session,
 so that’s where the sign-in form belongs. When sign-in succeeds,
 Convex changes the auth state and this form disappears. */}
-    <Unauthenticated>
-      <UsernamePasswordSignInForm />
-      <p>Or continue with your passkey:</p>
-      <PasskeySignInForm />
-    </Unauthenticated>
+      <Unauthenticated>
+        <UsernamePasswordSignInForm />
+        <p>Or continue with your passkey:</p>
+        <PasskeySignInForm />
+      </Unauthenticated>
 
-    <Authenticated>
-      {currentUser === undefined ? (
-        <p>Checking admin access...</p>
-      ) : currentUser?.isAdmin ? (
-        <div className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground">
-          Articles &amp; Essays
-        </h1>
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setTransferError(null);
-            setIsTransferring(true);
+      <Authenticated>
+        {currentUser === undefined ? (
+          <p>Checking admin access...</p>
+        ) : currentUser?.isAdmin ? (
+          <div className="flex flex-1 flex-col">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground">
+                Articles &amp; Essays
+              </h1>
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setTransferError(null);
+                  setIsTransferring(true);
 
-            try {
-              await transferAdmin({
-                newAdminUsername: newAdminUsername.trim(),
-              });
-            } catch (error) {
-              console.error("Admin transer failed:", error);
-              setTransferError(error instanceof Error ? error.message : "Could not transfer admin access.",);
-            } finally {
-              setIsTransferring(false);
-            }
-          }}
-        >
-          <label htmlFor="new-admin-username">New admin account username</label>
-          <input
-          id='new-admin-username'
-          value={newAdminUsername}
-          onChange={(event) => setNewAdminUsername(event.target.value)}
-          required
-          disabled={isTransferring}
-           />
+                  try {
+                    await transferAdmin({
+                      newAdminUsername: newAdminUsername.trim(),
+                    });
+                  } catch (error) {
+                    console.error("Admin transer failed:", error);
+                    setTransferError(error instanceof Error ? error.message : "Could not transfer admin access.",);
+                  } finally {
+                    setIsTransferring(false);
+                  }
+                }}
+              >
+                <label htmlFor="new-admin-username">New admin account username</label>
+                <input
+                  id='new-admin-username'
+                  value={newAdminUsername}
+                  onChange={(event) => setNewAdminUsername(event.target.value)}
+                  required
+                  disabled={isTransferring}
+                />
 
-           <Button
-           type='submit'
-           disabled={isTransferring || newAdminUsername.trim() === ""}
-           >
-            {isTransferring ? "Transferring access..." : "Transfer admin access"}
-           </Button>
+                <Button
+                  type='submit'
+                  disabled={isTransferring || newAdminUsername.trim() === ""}
+                >
+                  {isTransferring ? "Transferring access..." : "Transfer admin access"}
+                </Button>
 
-           {transferError !== null && <p role='alert'>{transferError}</p> }
-        </form>
-        <Button
-          onClick={() => setIsFormOpen(true)}
-          type="button"
-          className="self-start px-4 py-2 text-xs font-medium shadow-2xs sm:self-auto"
-        >
-          <Plus aria-hidden="true" className="size-3.5" />
-          <span>Create New Blog</span>
-        </Button>
-      </div>
+                {transferError !== null && <p role='alert'>{transferError}</p>}
+              </form>
+              <Button
+                onClick={() =>{
+                  setEditingBlogId(null); // Resetting editingBlogId to null is the key: it switches the form back to create mode.
+                  setTitle("");
+                  setDescription("");
+                  setContentText("");
+                  setCategory("");
+                  setStatus("draft");
+                  setIsFree(true);
+                  setReadTimeText("1");
+                  setPriceText("0");
+                  setCurrency("ITX");
+                  setImageFile(null);
+                  setImageStorageId(null);
+                  setCreateError(null);
+                  setCreatedBlogId(null);
+                  setIsFormOpen(true);
+                }}
+                type="button"
+                className="self-start px-4 py-2 text-xs font-medium shadow-2xs sm:self-auto"
+              >
+                <Plus aria-hidden="true" className="size-3.5" />
+                <span>Create New Blog</span>
+              </Button>
+            </div>
 
-        {isFormOpen && (
-          <div className="mt-8 rounded-xl border border-[#e8e6e0] bg-white p-6">
-            
-            {/* Title input */}
-            <label htmlFor="blog-title" className="mb-2 block text-sm font-medium">
-              Blog title
-            </label>
-            <input id='blog-title' value={title} onChange={(event) => setTitle(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" placeholder='Enter a title' />
-            <p className="mt-2 text-sm text-muted-foreground">
-              Title entered: {title || "Nothing yet"}
-            </p>
-
-            {/* Description input */}
-            <label htmlFor="blog-description" className="mb-2 mt-6 block text-sm font-medium">
-              Short Description
-            </label>
-            <textarea id="blog-description" value={description} onChange={(event) => setDescription(event.target.value)} className='w-full rounded-lg border border-[#e8e6e0] px-3 py-2' rows={3} placeholder='A short summary for the blog card'/>
-
-              {/* Category */}
-              <label htmlFor="blog-category" className="mb-2 mt-6 block text-sm font-medium">
-                Category
-              </label>
-              <input id='blog-category' value={category} onChange={(event) => setCategory(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" placeholder='For example, Friendship' />
-
-              {/* controls to the form */}
-              <label htmlFor="blog-status" className="mb-2 mt-6 block text-sm font-medium">
-                Status
-              </label>
-              <select id="blog-status" value={status} onChange={(event) => {
-                const nextStatus = event.target.value;
-
-                if (nextStatus === "draft" || nextStatus === "published")
-                  setStatus(nextStatus);
-              }}
-              className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2">
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-
-              <label className="mt-6 flex items-center gap-2 text-sm font-medium">
-                <input type="checkbox" checked={isFree} onChange={(event) => setIsFree(event.target.checked)} />
-                This blog is free
-              </label>
-
-              {/* reading time and price. */}
-              <label htmlFor="blog-read-time" className="mb-2 mt-6 block text-sm font-medium">
-                Reading time in minutes
-              </label>
-              <input id='blog-read-time' type='number' min='1' step='1' value={readTimeText} onChange={(event) => setReadTimeText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
-
-              {!isFree && (
-                // {!isFree && (...)} means “show the price and currency inputs only when the free checkbox is not checked.”
-                // The database still needs priceAmount for free blogs,
-                // so we’ll send 0 for those when we wire up saving.
-                <>
-                <label htmlFor="blog-price" className="mb-2 mt-6 block text-sm font-medium">
-                  Price amount
+            {isFormOpen && (
+              <div className="mt-8 rounded-xl border border-[#e8e6e0] bg-white p-6">
+                <h2 className="mb-4 text-xl font-semibold">
+                  {editingBlogId === null ? "Create a blog" : "Edit blog"}
+                </h2>
+                {/* Title input */}
+                <label htmlFor="blog-title" className="mb-2 block text-sm font-medium">
+                  Blog title
                 </label>
-                <input id='blog-price' type='number' min='1' step='1' value={priceText} onChange={(event) => setPriceText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
+                <input id='blog-title' value={title} onChange={(event) => setTitle(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" placeholder='Enter a title' />
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Title entered: {title || "Nothing yet"}
+                </p>
 
-                <label htmlFor="blog-currency" className="mb-2 mt-6 block text-sm font-medium">
-                  Currency
+                {/* Description input */}
+                <label htmlFor="blog-description" className="mb-2 mt-6 block text-sm font-medium">
+                  Short Description
                 </label>
-                <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border-[e8e6e0] px-3 py-2" />
-                </>
-              )}
+                <textarea id="blog-description" value={description} onChange={(event) => setDescription(event.target.value)} className='w-full rounded-lg border border-[#e8e6e0] px-3 py-2' rows={3} placeholder='A short summary for the blog card' />
 
-              {/* Image file picker */}
+                {/* Category */}
+                <label htmlFor="blog-category" className="mb-2 mt-6 block text-sm font-medium">
+                  Category
+                </label>
+                <input id='blog-category' value={category} onChange={(event) => setCategory(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" placeholder='For example, Friendship' />
 
-              {/* type="file" opens the system’s file picker.
+                {/* controls to the form */}
+                <label htmlFor="blog-status" className="mb-2 mt-6 block text-sm font-medium">
+                  Status
+                </label>
+                <select id="blog-status" value={status} onChange={(event) => {
+                  const nextStatus = event.target.value;
+
+                  if (nextStatus === "draft" || nextStatus === "published")
+                    setStatus(nextStatus);
+                }}
+                  className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2">
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                </select>
+
+                <label className="mt-6 flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={isFree} onChange={(event) => setIsFree(event.target.checked)} />
+                  This blog is free
+                </label>
+
+                {/* reading time and price. */}
+                <label htmlFor="blog-read-time" className="mb-2 mt-6 block text-sm font-medium">
+                  Reading time in minutes
+                </label>
+                <input id='blog-read-time' type='number' min='1' step='1' value={readTimeText} onChange={(event) => setReadTimeText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
+
+                {!isFree && (
+                  // {!isFree && (...)} means “show the price and currency inputs only when the free checkbox is not checked.”
+                  // The database still needs priceAmount for free blogs,
+                  // so we’ll send 0 for those when we wire up saving.
+                  <>
+                    <label htmlFor="blog-price" className="mb-2 mt-6 block text-sm font-medium">
+                      Price amount
+                    </label>
+                    <input id='blog-price' type='number' min='1' step='1' value={priceText} onChange={(event) => setPriceText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
+
+                    <label htmlFor="blog-currency" className="mb-2 mt-6 block text-sm font-medium">
+                      Currency
+                    </label>
+                    <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border-[e8e6e0] px-3 py-2" />
+                  </>
+                )}
+
+                {/* Image file picker */}
+
+                {/* type="file" opens the system’s file picker.
               accept="image/*" asks it to show image files.
               The browser gives us a list of selected files; [0] means “take the first one,”
               and ?? null means “use null if nothing was selected.” */}
-              <label htmlFor="blog-cover-image" className="mb-2 mt-6 block text-sm font-medium">
-                Cover image
-              </label>
-              <input id='blog-cover-image' type="file" accept='image/*' className='cursor-pointer text-sm text-[#57534e] file:mr-4 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#1c1917] file:px-4 file:py-2 file:font-medium file:text-white hover:file:bg-[#292524]'
-              onChange={(event) => {
-                const selectedFile = event.currentTarget.files?.[0] ?? null;
-                setImageFile(selectedFile);
-                setImageStorageId(null); // This matters if you choose a different image after uploading the first one: the old storage ID must not accidentally be attached to the new blog.
-              }}
-              />
-              {imageFile && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Selected image: {imageFile.name}
-                </p>
-              )}
+                <label htmlFor="blog-cover-image" className="mb-2 mt-6 block text-sm font-medium">
+                  Cover image
+                </label>
+                {blogBeingEdited?.coverImageUrl && imageFile === null && (
+                  <img src={blogBeingEdited.coverImageUrl} alt={`Current cover for ${blogBeingEdited.title}`} className="mt-3 h-32 rounded-md-object-cover" />
+                )}
+                <input id='blog-cover-image' type="file" accept='image/*' className='cursor-pointer text-sm text-[#57534e] file:mr-4 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#1c1917] file:px-4 file:py-2 file:font-medium file:text-white hover:file:bg-[#292524]'
+                  onChange={(event) => {
+                    const selectedFile = event.currentTarget.files?.[0] ?? null;
+                    setImageFile(selectedFile);
+                    setImageStorageId(null); // This matters if you choose a different image after uploading the first one: the old storage ID must not accidentally be attached to the new blog.
+                  }}
+                />
+                {imageFile && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Selected image: {imageFile.name}
+                  </p>
+                )}
 
-              {/* Upload button and feedback */}
-              <button type='button' onClick={handleUploadImage} disabled={!imageFile || isUploading} className='mt-4 self-start'>
-                {isUploading ? "Uploading image..." : "Upload image"}
-              </button>
+                {/* Upload button and feedback */}
+                <button type='button' onClick={handleUploadImage} disabled={!imageFile || isUploading} className='mt-4 self-start'>
+                  {isUploading ? "Uploading image..." : "Upload image"}
+                </button>
 
-              {uploadError !== null && <p role='alert'>{uploadError}</p> }
+                {uploadError !== null && <p role='alert'>{uploadError}</p>}
 
-              {imageStorageId !== null && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Image uploaded. Convex storage ID: {imageStorageId}
-                </p>
-              )}
-              {/* 
+                {imageStorageId !== null && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Image uploaded. Convex storage ID: {imageStorageId}
+                  </p>
+                )}
+                {/* 
               disabled prevents upload when there’s no file selected or while an upload is already running.
               The displayed ID confirms the result;
               later, that ID becomes coverImageId in the blog document.
                */}
 
-              {/* Article content */}
-              <label htmlFor="blog-content" className="mb-2 mt-6 block text-sm font-medium">
-                Article content
-              </label>
-              <textarea id="blog-content" value={contentText} onChange={(event) => setContentText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" rows={10} placeholder='Write the article here. Leave a blank line between paragraphs.'/>
+                {/* Article content */}
+                <label htmlFor="blog-content" className="mb-2 mt-6 block text-sm font-medium">
+                  Article content
+                </label>
+                <textarea id="blog-content" value={contentText} onChange={(event) => setContentText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" rows={10} placeholder='Write the article here. Leave a blank line between paragraphs.' />
                 {/* 
                 A <textarea> is like a bigger input for multiple lines.
                 value displays what React has remembered;
@@ -430,96 +475,100 @@ Convex changes the auth state and this form disappears. */}
                 we’ll split it into paragraphs because the schema expects content to be an array of strings.
                  */}
 
-                 <Button
-                 type='button'
-                 onClick={handleCreateBlog}
-                 disabled={isSaving || isUploading}
-                 className='mt-6'
-                 >
-                  {isSaving ? "Saving blog..." : "Save blog"}
-                 </Button>
+                <Button
+                  type='button'
+                  onClick={handleSaveBlog}
+                  disabled={isSaving || isUploading}
+                  className='mt-6'
+                >
+                  {isSaving
+                    ? "Saving blog..."
+                    : editingBlogId === null
+                      ? "Save new blog"
+                    :"Save changes"}
+                </Button>
 
-                 {createError !== null && (
+                {createError !== null && (
                   <p className="mt-3 text-sm text-red-600">
                     {createError}
                   </p>
-                 )}
+                )}
 
-                 {createdBlogId !== null && (
+                {createdBlogId !== null && (
                   <p role='status' className="mt-3 text-sm text-green-700">
-                    Blog save. Its ID is {createdBlogId}
+                    Blog saved successfully. Its ID is {createdBlogId}
                   </p>
-                 )}
-          </div>
-        )}
+                )}
+              </div>
+            )}
 
-      <div className="my-auto py-16">
-        <section className="mt-10">
-          <h2 className="mb-4 text-xl font-semibold">
-            Saved blogs
-          </h2>
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
-            <label>
-              Search title
-              <input type="search" value={titleSearch} onChange={(event) => setTitleSearch(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder='Type part of a title' />
-            </label>
+            <div className="my-auto py-16">
+              <section className="mt-10">
+                <h2 className="mb-4 text-xl font-semibold">
+                  Saved blogs
+                </h2>
+                <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                  <label>
+                    Search title
+                    <input type="search" value={titleSearch} onChange={(event) => setTitleSearch(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder='Type part of a title' />
+                  </label>
 
-            <label>
-              Category
-              <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
-                <option value="all">All categories</option>
-                {adminCategories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            </label>
+                  <label>
+                    Category
+                    <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+                      <option value="all">All categories</option>
+                      {adminCategories.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-            <label>
-              Status
-              <select value={statusFilter} onChange={(event) => {
-                const value = event.target.value;
+                  <label>
+                    Status
+                    <select value={statusFilter} onChange={(event) => {
+                      const value = event.target.value;
 
-                if (
-                  value === "all" ||
-                  value === "draft" ||
-                  value === "published"
-                ) {
-                  setStatusFilter(value);
-                }
-              }}
-              className='mt-1 w-full rounded-lg border px-3 py-2'
-              >
-                <option value="all">All statuses</option>
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-            </label>
-          </div>
-          {adminBlogs === undefined ? (
-            <p>Loading saved blogs...</p>
-          ) : adminBlogs.length === 0 ? (
-            <p>No blogs have been created yet.</p>
-          ) : filteredAdminBlogs.length === 0 ? (
-            <p>No blogs match these filters.</p>
-          ) : (
-            <div className="space-y-4">
-              {filteredAdminBlogs.map((blog) => (
-                <article key={blog._id} className="rounded-xl border p-4">
-                  <div className="flex items-start gap-4">
-                    {blog.coverImageUrl !== null && (
-                      <img src={blog.coverImageUrl} alt="" className="h-20 w-28 rounded-md object-cover" />
-                    )}
+                      if (
+                        value === "all" ||
+                        value === "draft" ||
+                        value === "published"
+                      ) {
+                        setStatusFilter(value);
+                      }
+                    }}
+                      className='mt-1 w-full rounded-lg border px-3 py-2'
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="draft">Draft</option>
+                      <option value="published">Published</option>
+                    </select>
+                  </label>
+                </div>
+                {adminBlogs === undefined ? (
+                  <p>Loading saved blogs...</p>
+                ) : adminBlogs.length === 0 ? (
+                  <p>No blogs have been created yet.</p>
+                ) : filteredAdminBlogs.length === 0 ? (
+                  <p>No blogs match these filters.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredAdminBlogs.map((blog) => (
+                      <article key={blog._id} className="rounded-xl border p-4">
+                        <div className="flex items-start gap-4">
+                          {blog.coverImageUrl !== null && (
+                            <img src={blog.coverImageUrl} alt="" className="h-20 w-28 rounded-md object-cover" />
+                          )}
 
-                    <div>
-                      <h3 className="font-medium">{blog.title}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        {blog.category} . {blog.status}
-                      </p>
-                      <p className="mt-1 text-sm">{blog.description}</p>
+                          <div>
+                            <h3 className="font-medium">{blog.title}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              {blog.category} . {blog.status}
+                            </p>
+                            <p className="mt-1 text-sm">{blog.description}</p>
 
-                      {/* What’s happening when you click it?
+                            {/* What’s happening when you click it?
 The button copies the chosen blog’s data into React state—the same state your form inputs already display. For example, setTitle(blog.title) fills the title input.
 
 Two conversions are worth noticing:
@@ -527,42 +576,42 @@ Two conversions are worth noticing:
 blog.content.join("\n\n") turns the saved paragraph array back into text with blank lines between paragraphs.
 String(blog.readTimeMinutes) converts a number into text because the form keeps number-input values as strings.
 We clear the image selection because we haven’t chosen a replacement image. We’ll teach the save logic to keep the current image unless you upload a new one. */}
-                      <Button
-                      type='button'
-                      onClick={()=>{
-                        setEditingBlogId(blog._id);
-                        setTitle(blog.title);
-                        setDescription(blog.description);
-                        setContentText(blog.content.join("\n\n"));
-                        setCategory(blog.category);
-                        setStatus(blog.status);
-                        setIsFree(blog.isFree);
-                        setReadTimeText(String(blog.readTimeMinutes));
-                        setPriceText(String(blog.priceAmount));
-                        setCurrency(blog.currency);
-                        setImageFile(null);
-                        setImageStorageId(null);
-                        setCreateError(null);
-                        setCreatedBlogId(null);
-                        setIsFormOpen(true);
-                      }}
-                      >
-                        Edit
-                      </Button>
-                    </div>
+                            <Button
+                              type='button'
+                              onClick={() => {
+                                setEditingBlogId(blog._id);
+                                setTitle(blog.title);
+                                setDescription(blog.description);
+                                setContentText(blog.content.join("\n\n"));
+                                setCategory(blog.category);
+                                setStatus(blog.status);
+                                setIsFree(blog.isFree);
+                                setReadTimeText(String(blog.readTimeMinutes));
+                                setPriceText(String(blog.priceAmount));
+                                setCurrency(blog.currency);
+                                setImageFile(null);
+                                setImageStorageId(null);
+                                setCreateError(null);
+                                setCreatedBlogId(null);
+                                setIsFormOpen(true);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
                   </div>
-                </article>
-              ))}
+                )
+                }
+              </section>
             </div>
-          )
-        }
-        </section>
-      </div>
-    </div>
-      ) : (
-        <p>You're signed in, but this account isn’t an admin.</p>
-      )}
-    </Authenticated>
+          </div>
+        ) : (
+          <p>You're signed in, but this account isn’t an admin.</p>
+        )}
+      </Authenticated>
     </>
     // Why these checks?
     // Convex first restores the sign-in session.
