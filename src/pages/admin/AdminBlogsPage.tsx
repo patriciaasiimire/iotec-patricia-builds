@@ -52,6 +52,7 @@ export function AdminBlogsPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [ statusFilter, setStatusFilter] = useState<"all" | "draft" | "published">("all");
   // Each value remembers what the admin selected. "all" means “don’t narrow by this filter.”
+  const [editingBlogId, setEditingBlogId] = useState<Id<"blogs"> | null>(null);
 
   // useMutation declarations:
   // get the upload function from Convex
@@ -63,6 +64,7 @@ export function AdminBlogsPage() {
   const saveBlog = useMutation(api.blogs.createBlog);
   // useMutation gives the component a function for asking Convex to create the blog.
   // Convex’s generated types will tell TypeScript which fields that function needs.
+  const updateSavedBlog = useMutation(api.blogs.updateBlog);
 
   const transferAdmin = useMutation(api.users.transferAdmin);
   const [newAdminUsername, setNewAdminUsername] = useState("");
@@ -84,6 +86,9 @@ export function AdminBlogsPage() {
     api.blogs.listAdminBlogs,
     currentUser?.isAdmin === true ? {} : "skip",
   );
+
+  const blogBeingEdited = adminBlogs?.find((blog) => blog._id === editingBlogId) ?? null;
+  // The state is either null (“I’m creating”) or a blog ID (“I’m editing this exact blog”). blogBeingEdited finds the saved record for that ID, so the form can be filled from Convex rather than from a hardcoded example.
 
   // derive the category choices and filtered list:
   // This filters the blogs already loaded from Convex; it does not edit or delete anything. toLowerCase() makes title search case-insensitive. Set removes duplicate categories, so each category appears once in its dropdown
@@ -513,6 +518,37 @@ Convex changes the auth state and this form disappears. */}
                         {blog.category} . {blog.status}
                       </p>
                       <p className="mt-1 text-sm">{blog.description}</p>
+
+                      {/* What’s happening when you click it?
+The button copies the chosen blog’s data into React state—the same state your form inputs already display. For example, setTitle(blog.title) fills the title input.
+
+Two conversions are worth noticing:
+
+blog.content.join("\n\n") turns the saved paragraph array back into text with blank lines between paragraphs.
+String(blog.readTimeMinutes) converts a number into text because the form keeps number-input values as strings.
+We clear the image selection because we haven’t chosen a replacement image. We’ll teach the save logic to keep the current image unless you upload a new one. */}
+                      <Button
+                      type='button'
+                      onClick={()=>{
+                        setEditingBlogId(blog._id);
+                        setTitle(blog.title);
+                        setDescription(blog.description);
+                        setContentText(blog.content.join("\n\n"));
+                        setCategory(blog.category);
+                        setStatus(blog.status);
+                        setIsFree(blog.isFree);
+                        setReadTimeText(String(blog.readTimeMinutes));
+                        setPriceText(String(blog.priceAmount));
+                        setCurrency(blog.currency);
+                        setImageFile(null);
+                        setImageStorageId(null);
+                        setCreateError(null);
+                        setCreatedBlogId(null);
+                        setIsFormOpen(true);
+                      }}
+                      >
+                        Edit
+                      </Button>
                     </div>
                   </div>
                 </article>
