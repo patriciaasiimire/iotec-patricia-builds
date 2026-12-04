@@ -19,6 +19,24 @@ const calculateReadTimeMinutes = (content: string[]) => {
     return Math.max(1, Math.ceil(wordCount / READING_SPEED_WORDS_PER_MINUTE));
 };
 
+const validateBlogPricing = (isFree: boolean, priceAmount: number, currency: string) => {
+    if (isFree && priceAmount !== 0) {
+        throw new Error("Free blogs must have a zero price");
+    }
+
+    if (
+        !isFree &&
+        (currency !== "ITX" ||
+            !Number.isSafeInteger(priceAmount) ||
+            priceAmount < 500 ||
+            priceAmount > 1_000_000_000)
+    ) {
+        throw new Error(
+            "Paid blogs must use an ITX price between 500 and 1,000,000,000",
+        );
+    }
+};
+
 export const listPublished = query({
     args:{},
     returns: v.array(
@@ -257,9 +275,7 @@ export const createBlog = mutation({
         if (args.status === "published" && args.publishedAt === undefined)
             throw new Error("Published blogs need a publication date");
 
-        // for free blogs, enforce
-        if (args.isFree && args.priceAmount !== 0)
-            throw new Error("Free blogs must have a zero price");
+        validateBlogPricing(args.isFree, args.priceAmount, args.currency);
 
         // insert the blog after the checks
         return await ctx.db.insert("blogs", {
@@ -328,9 +344,7 @@ export const updateBlog = mutation({
             throw new Error("Published blogs need a publication date");            
         }
 
-        if (args.isFree && args.priceAmount !== 0) {
-            throw new Error("Free blogs must have a zero price");            
-        }
+        validateBlogPricing(args.isFree, args.priceAmount, args.currency);
 
         await ctx.db.patch(args.id, {
             title: args.title,

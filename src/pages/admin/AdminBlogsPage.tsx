@@ -63,7 +63,7 @@ export function AdminBlogsPage() {
   // The free/paid setting is a boolean, so it starts as true.
 
   const [priceText, setPriceText] = useState("0");
-  const [currency, setCurrency] = useState("UGX");
+  const [currency, setCurrency] = useState("ITX");
   // We’re storing the number inputs as text for now.
   // Even an HTML input with type="number" gives React a text value when you read event.target.value.
   // When we submit the form, we’ll convert those strings into numbers and check they’re valid.
@@ -275,13 +275,16 @@ export function AdminBlogsPage() {
     }
 
     const priceAmount = isFree ? 0 : Number(priceText);
-    if (!isFree && (!Number.isFinite(priceAmount) || priceAmount <= 0)) {
-      setCreateError("A paid blog needs a price above zero.")
-      return;
-    }
-
-    if (!currency.trim()) {
-      setCreateError("Enter a currency.");
+    if (
+      !isFree &&
+      (currency !== "ITX" ||
+        !Number.isSafeInteger(priceAmount) ||
+        priceAmount < 500 ||
+        priceAmount > 1_000_000_000)
+    ) {
+      setCreateError(
+        "A paid blog must use an ITX price between 500 and 1,000,000,000.",
+      );
       return;
     }
 
@@ -316,7 +319,8 @@ export function AdminBlogsPage() {
         status,
         ...(publishedAt === undefined ? {} : {publishedAt}),
         coverImageId: coverImageIdToSave,
-        priceAmount, currency: currency.trim(),
+        priceAmount,
+        currency,
         isFree,
       };
 
@@ -546,12 +550,27 @@ Convex changes the auth state and this form disappears. */}
                     <label htmlFor="blog-price" className="mb-2 mt-6 block text-sm font-medium">
                       Price amount
                     </label>
-                    <input id='blog-price' type='number' min='1' step='1' value={priceText} onChange={(event) => setPriceText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
+                    <input id='blog-price' type='number' min='500' max='1000000000' step='1' value={priceText} onChange={(event) => setPriceText(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
 
                     <label htmlFor="blog-currency" className="mb-2 mt-6 block text-sm font-medium">
                       Currency
                     </label>
-                    <input id='blog-currency' value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2" />
+                    <select
+                      id="blog-currency"
+                      value={currency}
+                      onChange={(event) => setCurrency(event.target.value)}
+                      className="w-full rounded-lg border border-[#e8e6e0] px-3 py-2"
+                    >
+                      {currency !== "ITX" && (
+                        <option value={currency} disabled>
+                          {currency} (legacy; not supported for checkout)
+                        </option>
+                      )}
+                      <option value="ITX">ITX (Iotec staging)</option>
+                    </select>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Paid checkout currently uses ITX and accepts prices from 500 to 1,000,000,000.
+                    </p>
                   </>
                 )}
 
