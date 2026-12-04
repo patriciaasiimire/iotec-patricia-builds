@@ -1,7 +1,8 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import {components} from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { startsWith } from "zod";
 
 export const createUser = internalMutation({
     args: {
@@ -40,6 +41,7 @@ export const currentUser = query({
         v.null(),
         v.object({
             isAdmin: v.boolean(),
+            profileImageUrl: v.union(v.string(), v.null()),
         }),
     ),
     handler: async (ctx) => {
@@ -57,7 +59,57 @@ export const currentUser = query({
 
         return {
             isAdmin: user.isAdmin === true,
+            profileImageUrl: user.profileImageId
+                ? await ctx.storage.getUrl(user.profileImageId)
+                : null,
         };
+    },
+});
+
+export const generateProfileImageUploadUrl = mutation({
+    args: {},
+    returns: v.string(),
+    handler: async (ctx) => {
+        const userId = await getAuthUserId(ctx);
+        if (userId === null) {
+            throw new ConvexError("Sign in to change your profile photo.");            
+        }
+
+        const user = await ctx.db.get(userId);
+        if (user?.isAdmin !== true) {
+            throw new Error("Only an admin can change this profile photo.");            
+        }
+
+        return await ctx.storage.generateUploadUrl();
+    },
+});
+
+export const saveProfileImage = mutation({
+    args: {
+        profileImageId: v.id("_storage"),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        const userId = await getAuthUserId(ctx);
+        if (userId === null) {
+            throw new ConvexError("Sign in to change your profile photo.");            
+        }
+
+        const user = await ctx.db.get(userId);
+        if (user?.isAdmin !== true) {
+            throw new ConvexError("Only an admin can change this profile photo");            
+        }
+
+        const image = await ctx.db.system.get("_storage", args.profileImageId);
+        if (!image || !image.contentType?.startsWith("image/") || image.size > 5 * 1024 * 1024) {
+            throw new ConvexError("Choose an smaller than 5 MB");            
+        }
+
+        await ctx.db.patch(userId, {
+            profileImageId: args.profileImageId,
+        });
+
+        return null;
     },
 });
 

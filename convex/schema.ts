@@ -35,7 +35,9 @@ export default defineSchema({
         .index(
             "by_status_and_publishedAt", ["status", "publishedAt"])
         .index("by_coverImageId", ["coverImageId"]), // prevents deleting an image still used by another blog
-            users: defineTable({ isAdmin: v.optional(v.boolean()), //// v.optional means older user records can be missing this field. We’ll only treat isAdmin: true as admin.
+            users: defineTable({
+                isAdmin: v.optional(v.boolean()), //// v.optional means older user records can be missing this field. We’ll only treat isAdmin: true as admin.
+                profileImageId: v.optional(v.id("_storage")),
         }),
     
         
