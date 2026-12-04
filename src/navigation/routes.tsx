@@ -6,6 +6,7 @@ import { BlogDetailsPage } from '../pages/BlogDetailsPage'
 import { AdminBlogsPage } from '../pages/admin/AdminBlogsPage'
 import { AdminTransactionsPage } from '../pages/admin/AdminTransactionsPage'
 import { AdminUsersPage } from '../pages/admin/AdminUsersPage'
+import { AdminSiteSettingsPage } from '../pages/admin/AdminSiteSettingsPage'
 import { useLocation, useNavigate } from './RouterContext'
 import { PATHS, type AppPath } from './paths'
 
@@ -55,6 +56,12 @@ export const ROUTES: readonly RouteConfig[] = [
     title: 'Users | Admin Dashboard — The Pearl Compass',
     layout: 'admin',
     component: AdminUsersPage,
+  },
+  {
+    path: PATHS.ADMIN_SETTINGS,
+    title: 'Site Settings | Admin Dashboard — The Pearl Compass',
+    layout: 'admin',
+    component: AdminSiteSettingsPage,
   },
 ] as const
 

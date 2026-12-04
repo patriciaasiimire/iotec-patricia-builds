@@ -2,7 +2,6 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import {components} from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { startsWith } from "zod";
 
 export const createUser = internalMutation({
     args: {

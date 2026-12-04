@@ -1,4 +1,4 @@
-import { FileText, ReceiptText, Users, type LucideIcon } from 'lucide-react'
+import { FileText, ReceiptText, Settings2, Users, type LucideIcon } from 'lucide-react'
 
 export const PATHS = {
   LANDING: '/',
@@ -7,6 +7,7 @@ export const PATHS = {
   ADMIN_BLOGS: '/admin/blogs',
   ADMIN_TRANSACTIONS: '/admin/transactions',
   ADMIN_USERS: '/admin/users',
+  ADMIN_SETTINGS: '/admin/settings',
 } as const
 
 export type AppPath = (typeof PATHS)[keyof typeof PATHS]
@@ -32,5 +33,10 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: 'Users',
     path: PATHS.ADMIN_USERS,
     icon: Users,
+  },
+  {
+    label: 'Site Settings',
+    path: PATHS.ADMIN_SETTINGS,
+    icon: Settings2,
   },
 ] as const

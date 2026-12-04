@@ -39,6 +39,10 @@ export default defineSchema({
                 isAdmin: v.optional(v.boolean()), //// v.optional means older user records can be missing this field. We’ll only treat isAdmin: true as admin.
                 profileImageId: v.optional(v.id("_storage")),
         }),
+    siteSettings: defineTable({
+        key: v.literal("homepageHero"),
+        imageId: v.id("_storage"),
+    }).index("by_key", ["key"]),
     
         
 

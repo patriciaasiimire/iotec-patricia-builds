@@ -1,7 +1,12 @@
 import { Mail, MessageCircle, Phone } from "lucide-react";
+import { useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import heroFallback from "../assets/hero.png";
 import { LinkedinIcon } from "./icons/LinkedinIcon";
 
 export function HeroSection() {
+    const heroImageUrl = useQuery(api.siteSettings.getHomepageHeroImage, {});
+
     return (
         <section className="py-16 md:py-20">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-start">
@@ -10,7 +15,7 @@ export function HeroSection() {
                     <div className="relative overflow-hidden rounded-xl shadow-sm">
                         <img
                         className="w-full object-cover aspect-[4/5]"
-                        src="blob:https://gemini.google.com/ce8a43c0-23cf-4386-aa4b-afa531bea6cc"
+                        src={heroImageUrl ?? heroFallback}
                         alt="Founders" />
 
                         {/* layer 2: the fade */}
