@@ -2,10 +2,11 @@
 // the browser won’t get to choose who is buying or how much the blog costs.
 
 import { ConvexError, v } from "convex/values";
-import { env, internalMutation, internalQuery, mutation } from "./_generated/server";
+import { env, internalMutation, internalQuery } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { buyerEmailSchema } from "./inputValidation";
 
-export const createPendingBlogPurchase = mutation({
+export const createPendingBlogPurchase = internalMutation({
     args: {
         blogId: v.id("blogs"),
         buyerEmail: v.string(),
@@ -26,12 +27,11 @@ export const createPendingBlogPurchase = mutation({
             throw new ConvexError("Purchases are restricted to Iotec staging and ITX.");
         }
 
-        const buyerEmail = args.buyerEmail.trim().toLowerCase();
-        if (
-            buyerEmail.length > 254 ||
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)
-        ) {
-            throw new ConvexError("Enter a valid email address.");
+        const buyerEmail = buyerEmailSchema.safeParse(args.buyerEmail);
+        if (!buyerEmail.success) {
+            throw new ConvexError(
+                buyerEmail.error.issues[0]?.message ?? "Enter a valid email address.",
+            );
         }
 
         const blog = await ctx.db.get(args.blogId);
@@ -39,7 +39,8 @@ export const createPendingBlogPurchase = mutation({
             throw new ConvexError("This paid blog is unavailable.");
         }
         if (
-            !Number.isFinite(blog.priceAmount) ||
+            blog.currency !== "ITX" ||
+            !Number.isSafeInteger(blog.priceAmount) ||
             blog.priceAmount < 500 ||
             blog.priceAmount > 1_000_000_000
         ) {
@@ -49,7 +50,7 @@ export const createPendingBlogPurchase = mutation({
         const externalId = `blog-${crypto.randomUUID()}`;
         const purchaseId = await ctx.db.insert("blogPurchases", {
             blogId: blog._id,
-            buyerEmail,
+            buyerEmail: buyerEmail.data.toLowerCase(),
             externalId,
             amount: blog.priceAmount,
             currency: "ITX",

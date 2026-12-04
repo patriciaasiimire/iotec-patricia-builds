@@ -3,10 +3,11 @@
 import { action, internalAction, env } from "./_generated/server";
 // env lets a backend function read values configured in Convex, including the BLOG_APP_URL you set.
 import {ConvexError, v} from "convex/values";
+import { blogPurchaseInputSchema, iotecTestNumberSchema } from "./inputValidation";
 import { getIotecPayToken } from "./iotecPay/iotecPayToken";
 import { startIotecCollection } from "./iotecPay/iotecPayApi";
 import { getIotecCollectionStatus } from "./iotecPay/iotecPayApi";
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 // import { attachProviderTransactionId } from "./purchases";
 import type { Id } from "./_generated/dataModel";
 
@@ -56,12 +57,16 @@ export const testIotecCollection = internalAction({
     },
     returns: v.object({id:v.string(), status:v.string()}),
     handler: async (_ctx, args) => {
-        if (!/^011177777[0-9]/.test(args.payer)) {
-            throw new Error("Use and Iotec ITX test number.");
+        const validatedPayer = iotecTestNumberSchema.safeParse(args.payer);
+        if (!validatedPayer.success) {
+            throw new ConvexError(
+                validatedPayer.error.issues[0]?.message ??
+                    "Use an Iotec ITX test number from 0111777770 to 0111777779.",
+            );
         }
         return await startIotecCollection({
             externalId: `itx-test-${Date.now()}`,
-            payer: args.payer,
+            payer: validatedPayer.data,
             amount: 500,
         });
     },
@@ -251,11 +256,22 @@ export const startBlogPurchase = action({
         accessToken: v.string(),
     }),
     handler: async (ctx, args): Promise<StartBlogPurchaseResult> => {
+      const input = blogPurchaseInputSchema.safeParse({
+        buyerEmail: args.buyerEmail,
+        payer: args.payer,
+      });
+      if (!input.success) {
+        throw new ConvexError(
+          input.error.issues[0]?.message ??
+            "Check your email address and ITX test number.",
+        );
+      }
+
       const purchase: PendingBlogPurchase = await ctx.runMutation(
-        api.purchases.createPendingBlogPurchase,
+        internal.purchases.createPendingBlogPurchase,
         {
             blogId: args.blogId,
-            buyerEmail: args.buyerEmail,
+            buyerEmail: input.data.buyerEmail,
         },
       );
 
@@ -274,7 +290,7 @@ export const startBlogPurchase = action({
 
       const collection = await startIotecCollection({
         externalId: purchase.externalId,
-        payer: args.payer,
+        payer: input.data.payer,
         amount: purchase.amount,
       });
 

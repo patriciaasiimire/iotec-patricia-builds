@@ -1,6 +1,8 @@
 // helper that starts an Iotec collection.
 
 import { env } from "../_generated/server";
+import { ConvexError } from "convex/values";
+import { iotecTestNumberSchema } from "../inputValidation";
 import { getIotecPayToken } from "./iotecPayToken";
 
 // start collection
@@ -20,20 +22,23 @@ export async function startIotecCollection(
         baseUrl !== "https://pay-staging.iotec.io/api" ||
         currency !== "ITX"
     ) {
-        throw new Error("This test helper only allows Iotec staging with ITX.");
+        throw new ConvexError("Iotec test checkout is currently unavailable.");
     }
     
-    if (!Number.isFinite(args.amount) || args.amount < 500 || args.amount > 1_000_000_000) {
-        throw new Error("The collection amount is outside Iotec's allowed range.");
+    if (!Number.isSafeInteger(args.amount) || args.amount < 500 || args.amount > 1_000_000_000) {
+        throw new ConvexError("The test payment amount must be a whole number from 500 to 1,000,000,000 ITX.");
     }
 
     if (!walletId) {
-        throw new Error("Iotec staging wallet is not configured.");
+        throw new ConvexError("Iotec test checkout is temporarily unavailable.");
     }
 
-    if (!/^011177777[0-9]$/.test(args.payer)) {
-        throw new Error("Use an Iotec ITX test number.");
-        
+    const payer = iotecTestNumberSchema.safeParse(args.payer);
+    if (!payer.success) {
+        throw new ConvexError(
+            payer.error.issues[0]?.message ??
+                "Use an Iotec ITX test number from 0111777770 to 0111777779.",
+        );
     }
 
     const token = await getIotecPayToken();
@@ -48,7 +53,7 @@ export async function startIotecCollection(
             currency,
             walletId,
             externalId: args.externalId,
-            payer: args.payer,
+            payer: payer.data,
             amount: args.amount,
             transactionChargesCategory: "ChargeWallet",
         }),
@@ -56,7 +61,7 @@ export async function startIotecCollection(
 
 
     if (!response.ok) {
-        throw new Error(`Iotec collection request failed with HTTP ${response.status}.`);
+        throw new ConvexError("Iotec could not start the test payment. Please try again.");
     }
 
     const result: unknown = await response.json();
@@ -69,7 +74,7 @@ export async function startIotecCollection(
         !("status" in result) ||
         typeof result.status !== "string"
     ) {
-        throw new Error("Iotec returned an unexpected collection response.");
+        throw new ConvexError("Iotec returned an unexpected response. Please try again.");
     }
 
     return {id: result.id, status:result.status};

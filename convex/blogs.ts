@@ -4,7 +4,8 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 // mutation writes data,
 // getAuthUserId identifies the signed-in browser session.
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { blogInputSchema } from "./inputValidation";
 
 const READING_SPEED_WORDS_PER_MINUTE = 200;
 
@@ -19,22 +20,15 @@ const calculateReadTimeMinutes = (content: string[]) => {
     return Math.max(1, Math.ceil(wordCount / READING_SPEED_WORDS_PER_MINUTE));
 };
 
-const validateBlogPricing = (isFree: boolean, priceAmount: number, currency: string) => {
-    if (isFree && priceAmount !== 0) {
-        throw new Error("Free blogs must have a zero price");
-    }
-
-    if (
-        !isFree &&
-        (currency !== "ITX" ||
-            !Number.isSafeInteger(priceAmount) ||
-            priceAmount < 500 ||
-            priceAmount > 1_000_000_000)
-    ) {
-        throw new Error(
-            "Paid blogs must use an ITX price between 500 and 1,000,000,000",
+const parseBlogInput = (input: unknown) => {
+    const result = blogInputSchema.safeParse(input);
+    if (!result.success) {
+        throw new ConvexError(
+            result.error.issues[0]?.message ?? "Check the blog details and try again.",
         );
     }
+
+    return result.data;
 };
 
 export const listPublished = query({
@@ -240,6 +234,7 @@ export const getPublishedById = query({
 });
 
 export const createBlog = mutation({
+    // checks admin access and the submitted values, writes a record to the blogs table, calculates reading time on the server, and returns the new blog ID
     args:{
         // values from the caller
         title: v.string(),
@@ -275,22 +270,22 @@ export const createBlog = mutation({
         if (args.status === "published" && args.publishedAt === undefined)
             throw new Error("Published blogs need a publication date");
 
-        validateBlogPricing(args.isFree, args.priceAmount, args.currency);
+        const blog = parseBlogInput(args);
 
         // insert the blog after the checks
         return await ctx.db.insert("blogs", {
-            title: args.title,
-            description: args.description,
-            content: args.content,
-            richContentHtml: args.richContentHtml,
-            category: args.category,
-            status: args.status,
-            publishedAt: args.publishedAt,
+            title: blog.title,
+            description: blog.description,
+            content: blog.content,
+            richContentHtml: blog.richContentHtml,
+            category: blog.category,
+            status: blog.status,
+            publishedAt: blog.publishedAt,
             coverImageId: args.coverImageId,
-            readTimeMinutes: calculateReadTimeMinutes(args.content),
-            priceAmount: args.priceAmount,
-            currency: args.currency,
-            isFree: args.isFree,
+            readTimeMinutes: calculateReadTimeMinutes(blog.content),
+            priceAmount: blog.priceAmount,
+            currency: blog.currency,
+            isFree: blog.isFree,
         });
         // The result is the new blog’s Convex _id.
 
@@ -344,21 +339,21 @@ export const updateBlog = mutation({
             throw new Error("Published blogs need a publication date");            
         }
 
-        validateBlogPricing(args.isFree, args.priceAmount, args.currency);
+        const blogInput = parseBlogInput(args);
 
         await ctx.db.patch(args.id, {
-            title: args.title,
-            description: args.description,
-            content: args.content,
-            richContentHtml: args.richContentHtml,
-            category: args.category,
-            status: args.status,
-            publishedAt: args.publishedAt,
+            title: blogInput.title,
+            description: blogInput.description,
+            content: blogInput.content,
+            richContentHtml: blogInput.richContentHtml,
+            category: blogInput.category,
+            status: blogInput.status,
+            publishedAt: blogInput.publishedAt,
             coverImageId: args.coverImageId,
-            readTimeMinutes: calculateReadTimeMinutes(args.content),
-            priceAmount: args.priceAmount,
-            currency: args.currency,
-            isFree: args.isFree,
+            readTimeMinutes: calculateReadTimeMinutes(blogInput.content),
+            priceAmount: blogInput.priceAmount,
+            currency: blogInput.currency,
+            isFree: blogInput.isFree,
         });
 
         return null;

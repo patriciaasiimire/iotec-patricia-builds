@@ -11,7 +11,9 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { api } from "../../../convex/_generated/api";
+import { blogInputSchema } from "../../../convex/inputValidation";
 import { PasskeySignInForm } from '@/components/PasskeySignInForm';
 import { useState } from 'react';
 import type { Id } from '../../../convex/_generated/dataModel';
@@ -260,11 +262,6 @@ export function AdminBlogsPage() {
     setCreateError(null);
     setCreatedBlogId(null);
 
-    if (!title.trim() || !description.trim() || !category.trim()) {
-      setCreateError("Enter a title, description, and category.");
-      return;
-    }
-
     const coverImageIdToSave =
       imageStorageId ??
       (imageFile === null ? blogBeingEdited?.coverImageId ?? null : null);
@@ -275,29 +272,10 @@ export function AdminBlogsPage() {
     }
 
     const priceAmount = isFree ? 0 : Number(priceText);
-    if (
-      !isFree &&
-      (currency !== "ITX" ||
-        !Number.isSafeInteger(priceAmount) ||
-        priceAmount < 500 ||
-        priceAmount > 1_000_000_000)
-    ) {
-      setCreateError(
-        "A paid blog must use an ITX price between 500 and 1,000,000,000.",
-      );
-      return;
-    }
-
-    // content validation
     const content = contentText
       .split(/\n+/)
       .map((paragraph) => paragraph.trim())
       .filter((paragraph) => paragraph.length > 0);
-
-    if (content.length === 0) {
-      setCreateError("Write at least one paragraph.");
-      return;
-    }
 
     const publishedAt =
       status === "published"
@@ -307,23 +285,32 @@ export function AdminBlogsPage() {
         : undefined;
     // An already-published blog keeps its original date. A draft being published gets today’s date. A blog being changed back to draft has no publication date.
 
+    const blogValues = {
+      title: title.trim(),
+      description: description.trim(),
+      content,
+      richContentHtml,
+      category: category.trim(),
+      status,
+      ...(publishedAt === undefined ? {} : {publishedAt}),
+      coverImageId: coverImageIdToSave,
+      priceAmount,
+      currency,
+      isFree,
+    };
+    const validation = blogInputSchema.safeParse(blogValues);
+
+    if (!validation.success) {
+      setCreateError(
+        validation.error.issues[0]?.message ??
+          "Check the blog details and try again.",
+      );
+      return;
+    }
+
     setIsSaving(true);
 
     try {
-      const blogValues = {
-        title: title.trim(),
-        description: description.trim(),
-        content,
-        richContentHtml,
-        category: category.trim(),
-        status,
-        ...(publishedAt === undefined ? {} : {publishedAt}),
-        coverImageId: coverImageIdToSave,
-        priceAmount,
-        currency,
-        isFree,
-      };
-
       if (editingBlogId === null) {
         const newBlogId = await saveBlog(blogValues);
         setCreatedBlogId(newBlogId);
@@ -336,9 +323,11 @@ export function AdminBlogsPage() {
       }
 
     } catch (error) {
-      console.error("Creating blog failed:", error);
+      console.error("Saving blog failed:", error);
       setCreateError(
-        error instanceof Error ? error.message : "Could not create the blog."
+        error instanceof ConvexError && typeof error.data === "string"
+          ? error.data
+          : "Could not save the blog. Check the details and try again.",
       );
     } finally {
       setIsSaving(false);

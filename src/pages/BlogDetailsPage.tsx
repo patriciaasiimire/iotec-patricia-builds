@@ -1,7 +1,9 @@
 // BlogDetailsPage.tsx
 import { useAction, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { blogPurchaseInputSchema } from "../../convex/inputValidation";
 import { useLocation } from "../navigation/RouterContext";
 import { useEffect, useState } from "react";
 
@@ -46,6 +48,8 @@ export function BlogDetailsPage() {
   // what to tell the reader,
   // and the Convex purchase ID we’ll need for the next status-check step.
   const [buyerEmail, setBuyerEmail] = useState("");
+  const [buyerEmailError, setBuyerEmailError] = useState<string | null>(null);
+  const [phoneNumberError, setPhoneNumberError] = useState<string | null>(null);
   const [isStartingPurchase, setIsStartingPurchase] = useState(false);
   const [purchaseMessage, setPurchaseMessage] = useState("");
   const [purchaseId, setPurchaseId] = useState<Id<"blogPurchases"> | null>(null);
@@ -318,11 +322,26 @@ export function BlogDetailsPage() {
   const handleStartPurchase = async (): Promise<void> => {
     if (!blog || blog.status !== "published" || blog.isFree) return;
 
-    if (!buyerEmail.trim() || !phoneNumber.trim()) {
-      setPurchaseMessage("Enter your email and ITX test number.");
-      return; // Without the return, the code would carry on and call the backend even though the fields are empty.
+    const validation = blogPurchaseInputSchema.safeParse({
+      buyerEmail,
+      payer: phoneNumber,
+    });
+
+    if (!validation.success) {
+      setBuyerEmailError(
+        validation.error.issues.find((issue) => issue.path[0] === "buyerEmail")
+          ?.message ?? null,
+      );
+      setPhoneNumberError(
+        validation.error.issues.find((issue) => issue.path[0] === "payer")
+          ?.message ?? null,
+      );
+      setPurchaseMessage("");
+      return;
     }
 
+    setBuyerEmailError(null);
+    setPhoneNumberError(null);
     setIsStartingPurchase(true);
     setPurchaseMessage("Starting ITX staging request...");
 
@@ -336,8 +355,8 @@ export function BlogDetailsPage() {
     try {
       const result = await startBlogPurchase({
         blogId: blog._id,
-        buyerEmail,
-        payer: phoneNumber.replace(/\D/g, ""),
+        buyerEmail: validation.data.buyerEmail,
+        payer: validation.data.payer,
       });
 
       setPurchaseId(result.purchaseId);
@@ -357,7 +376,9 @@ export function BlogDetailsPage() {
       );
     } catch (error) {
       setPurchaseMessage(
-        error instanceof Error ? error.message : "Could not start the test request.",
+        error instanceof ConvexError && typeof error.data === "string"
+          ? error.data
+          : "Could not start the test request. Check the details and try again.",
       );
     } finally {
       setIsStartingPurchase(false);
@@ -554,10 +575,19 @@ const handleRequestRestore = async (): Promise<void> => {
                                 id="buyer-email"
                                 autoComplete="email"
                                 value={buyerEmail}
-                                onChange={(event) => setBuyerEmail(event.target.value)}
+                                onChange={(event) => {
+                                  setBuyerEmail(event.target.value);
+                                  setBuyerEmailError(null);
+                                }}
+                                aria-invalid={buyerEmailError !== null}
                                 className="mt-2 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                                 placeholder="you@example.com"
                               />
+                              {buyerEmailError !== null && (
+                                <p className="mt-1 text-[11px] text-red-700" role="alert">
+                                  {buyerEmailError}
+                                </p>
+                              )}
                               <p className="mt-1 text-[11px] text-muted-foreground">
                                 Used for your purchase record.
                               </p>
@@ -571,10 +601,19 @@ const handleRequestRestore = async (): Promise<void> => {
                                 id="demo-phone"
                                 inputMode="numeric"
                                 value={phoneNumber}
-                                onChange={(event) => setPhoneNumber(event.target.value)}
+                                onChange={(event) => {
+                                  setPhoneNumber(event.target.value);
+                                  setPhoneNumberError(null);
+                                }}
+                                aria-invalid={phoneNumberError !== null}
                                 className="mt-2 h-10 w-full rounded-lg border bg-card px-3 text-sm"
                                 placeholder="0111777770" />
 
+                              {phoneNumberError !== null && (
+                                <p className="mt-1 text-[11px] text-red-700" role="alert">
+                                  {phoneNumberError}
+                                </p>
+                              )}
                               <p className="mt-1 text-[11px] text-muted-foreground">
                                 For this ITX test, use 0111777770-0111777779.
                               </p>
