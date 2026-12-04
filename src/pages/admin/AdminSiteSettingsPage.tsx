@@ -1,15 +1,24 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import heroFallback from "@/assets/hero.png";
+import { Link } from "../../navigation/RouterContext";
+import { PATHS } from "../../navigation/paths";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 export function AdminSiteSettingsPage() {
-  const currentUser = useQuery(api.users.currentUser, {});
+  const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
+  const currentUser = useQuery(
+    api.users.currentUser,
+    isAuthenticated ? {} : "skip",
+  );
+  const isAdmin = isAuthenticated && currentUser?.isAdmin === true;
+  const isCheckingAdmin =
+    isAuthLoading || (isAuthenticated && currentUser === undefined);
   const heroImageUrl = useQuery(api.siteSettings.getHomepageHeroImage, {});
   const generateUploadUrl = useMutation(
     api.siteSettings.generateHeroImageUploadUrl,
@@ -129,11 +138,26 @@ export function AdminSiteSettingsPage() {
           </p>
         )}
 
-        {currentUser?.isAdmin !== true && (
-          <p className="mt-4 text-sm text-amber-800">
-            Sign in with an admin account to update this image.
+        {isCheckingAdmin ? (
+          <p className="mt-4 text-sm text-muted-foreground" role="status">
+            Checking admin access...
           </p>
-        )}
+        ) : !isAuthenticated ? (
+          <p className="mt-4 text-sm text-amber-800">
+            This browser is signed out.{" "}
+            <Link
+              to={PATHS.ADMIN_BLOGS}
+              className="underline underline-offset-2"
+            >
+              Go to admin sign-in
+            </Link>
+            , then return here.
+          </p>
+        ) : !isAdmin ? (
+          <p className="mt-4 text-sm text-amber-800">
+            You’re signed in, but this account doesn’t have admin access.
+          </p>
+        ) : null}
         {error !== null && (
           <p role="alert" className="mt-4 text-sm text-red-700">
             {error}
@@ -148,9 +172,7 @@ export function AdminSiteSettingsPage() {
         <Button
           type="button"
           onClick={handleSaveImage}
-          disabled={
-            !selectedImage || isSaving || currentUser?.isAdmin !== true
-          }
+          disabled={!selectedImage || isSaving || !isAdmin}
           className="mt-5"
         >
           {isSaving ? "Uploading and saving..." : "Save homepage photo"}
